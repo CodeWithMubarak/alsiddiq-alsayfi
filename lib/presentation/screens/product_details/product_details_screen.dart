@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../data/mock_data/factory_data.dart';
@@ -249,9 +250,30 @@ class ProductDetailsScreen extends StatelessWidget {
           runSpacing: 12,
           children: [
             ElevatedButton.icon(
+              onPressed: () async {
+                final message = Uri.encodeComponent(
+                  'السلام عليكم ورحمة الله، أود الاستفسار عن منتج: ${product.name} (رمز المنتج: ${product.code})',
+                );
+                final uri = Uri.parse('https://wa.me/966500000000?text=$message');
+                if (await canLaunchUrl(uri)) {
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                }
+              },
+              icon: const Icon(Icons.chat_rounded, color: Colors.white),
+              label: const Text('طلب عرض سعر عبر WhatsApp'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF25D366),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 16,
+                ),
+              ),
+            ),
+            ElevatedButton.icon(
               onPressed: () => onNavigate('/contact'),
-              icon: const Icon(Icons.shopping_cart_checkout_rounded),
-              label: const Text('طلب عرض سعر للمنتج'),
+              icon: const Icon(Icons.assignment_outlined),
+              label: const Text('طلب عبر الموقع'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryGreen,
                 padding: const EdgeInsets.symmetric(

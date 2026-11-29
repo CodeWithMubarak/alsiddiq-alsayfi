@@ -48,37 +48,35 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveLayout.isDesktop(context);
+    final isTablet = ResponsiveLayout.isTablet(context);
 
-    return SingleChildScrollView(
-      controller: widget.scrollController,
-      child: Column(
-        children: [
-          // 1. HERO SECTION: CENTERED TRANSPARENT LOGO (NO TEXT BESIDE IT)
-          _buildHeroSection(context, isDesktop),
+    return Column(
+      children: [
+        // 1. HERO SECTION: CENTERED TRANSPARENT LOGO (NO TEXT BESIDE IT)
+        _buildHeroSection(context, isDesktop),
 
-          const SizedBox(height: 10),
+        const SizedBox(height: 10),
 
-          // 2. THE 5 MAIN PRODUCT CATEGORIES (HORIZONTAL RTL SCROLLING - EXACT SAME SIZE)
-          _buildHorizontalCategoriesSection(context, isDesktop),
+        // 2. THE 5 MAIN PRODUCT CATEGORIES (HORIZONTAL RTL SCROLLING - EXACT SAME SIZE)
+        _buildHorizontalCategoriesSection(context, isDesktop, isTablet),
 
-          const SizedBox(height: 60),
+        const SizedBox(height: 60),
 
-          // 3. TRUST BADGES STRIP
-          _buildTrustBadgesSection(context, isDesktop),
+        // 3. TRUST BADGES STRIP
+        _buildTrustBadgesSection(context, isDesktop),
 
-          const SizedBox(height: 60),
+        const SizedBox(height: 60),
 
-          // 4. ABOUT TEASER SECTION
-          _buildAboutTeaserSection(context, isDesktop),
+        // 4. ABOUT TEASER SECTION
+        _buildAboutTeaserSection(context, isDesktop),
 
-          const SizedBox(height: 60),
+        const SizedBox(height: 60),
 
-          // 5. CALL TO ACTION BANNER
-          _buildCtaBanner(context, isDesktop),
+        // 5. CALL TO ACTION BANNER
+        _buildCtaBanner(context, isDesktop),
 
-          const SizedBox(height: 60),
-        ],
-      ),
+        const SizedBox(height: 60),
+      ],
     );
   }
 
@@ -104,8 +102,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // 2. Horizontal Categories Section (عرض زجاجي رمادي مائل للأبيض مع تفاعل وبروز)
   Widget _buildHorizontalCategoriesSection(
-      BuildContext context, bool isDesktop) {
+      BuildContext context, bool isDesktop, bool isTablet) {
     final categories = CatalogService.instance.categories;
+
+    final double cardWidth = isDesktop
+        ? 780.0
+        : (isTablet ? 620.0 : 340.0);
+    final double cardHeight = (isDesktop || isTablet) ? 440.0 : 490.0;
+    final double listHeight = (isDesktop || isTablet) ? 480.0 : 530.0;
 
     return Container(
       width: double.infinity,
@@ -232,7 +236,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
               // THE HORIZONTAL LIST (مستطيل زجاجي ذو توهج خلفي أسود و3 صور جهة اليمين ووصف يسار)
               SizedBox(
-                height: isDesktop ? 480 : 530,
+                height: listHeight,
                 child: ListView.builder(
                   controller: _categoryScrollController,
                   scrollDirection: Axis.horizontal,
@@ -245,8 +249,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.only(left: 30.0),
                       child: GlassCategoryCard(
                         category: cat,
-                        width: isDesktop ? 780 : 340,
-                        height: isDesktop ? 440 : 490,
+                        width: cardWidth,
+                        height: cardHeight,
                         onTap: () =>
                             widget.onNavigate('/category/${cat.id}'),
                       ),

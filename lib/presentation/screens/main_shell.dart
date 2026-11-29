@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
 import '../../data/services/catalog_service.dart';
 import '../widgets/custom_footer.dart';
-import 'about/about_screen.dart';
-import 'admin/admin_dashboard_screen.dart';
-import 'category/category_screen.dart';
-import 'contact/contact_screen.dart';
 import 'home/home_screen.dart';
-import 'product_details/product_details_screen.dart';
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  final Widget? child;
+  final String currentPath;
+
+  const MainShell({
+    super.key,
+    this.child,
+    this.currentPath = '/',
+  });
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -22,77 +25,26 @@ class _MainShellState extends State<MainShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final ScrollController _scrollController = ScrollController();
 
-  String _currentRoute = '/';
-  String? _activeCategoryId;
-  String? _activeProductId;
-
   void _navigateTo(String route) {
-    setState(() {
-      if (route == '#categories') {
-        _currentRoute = '/';
-        _activeCategoryId = null;
-        _activeProductId = null;
-        // Smooth scroll down to categories section
-        Future.delayed(const Duration(milliseconds: 100), () {
-          if (_scrollController.hasClients) {
-            _scrollController.animateTo(
-              380.0,
-              duration: const Duration(milliseconds: 600),
-              curve: Curves.easeInOutCubic,
-            );
-          }
-        });
-        return;
+    if (route == '#categories') {
+      if (widget.currentPath != '/') {
+        context.go('/');
       }
+      Future.delayed(const Duration(milliseconds: 150), () {
+        if (_scrollController.hasClients) {
+          _scrollController.animateTo(
+            380.0,
+            duration: const Duration(milliseconds: 600),
+            curve: Curves.easeInOutCubic,
+          );
+        }
+      });
+      return;
+    }
 
-      if (route.startsWith('/category/')) {
-        _activeCategoryId = route.replaceFirst('/category/', '');
-        _currentRoute = '/category';
-        _activeProductId = null;
-      } else if (route.startsWith('/product/')) {
-        _activeProductId = route.replaceFirst('/product/', '');
-        _currentRoute = '/product';
-      } else {
-        _currentRoute = route;
-        _activeCategoryId = null;
-        _activeProductId = null;
-      }
-
-      // Scroll to top on new route
-      if (_scrollController.hasClients) {
-        _scrollController.jumpTo(0.0);
-      }
-    });
-  }
-
-  Widget _buildBody() {
-    switch (_currentRoute) {
-      case '/':
-        return HomeScreen(
-          onNavigate: _navigateTo,
-          scrollController: _scrollController,
-        );
-      case '/category':
-        return CategoryScreen(
-          categoryId: _activeCategoryId ?? 'air_conditioners',
-          onNavigate: _navigateTo,
-        );
-      case '/product':
-        return ProductDetailsScreen(
-          productId: _activeProductId ?? 'ac_01',
-          onNavigate: _navigateTo,
-        );
-      case '/about':
-        return AboutScreen(onNavigate: _navigateTo);
-      case '/contact':
-        return ContactScreen(onNavigate: _navigateTo);
-      case '/admin':
-        return AdminDashboardScreen(onNavigate: _navigateTo);
-      default:
-        return HomeScreen(
-          onNavigate: _navigateTo,
-          scrollController: _scrollController,
-        );
+    context.go(route);
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0.0);
     }
   }
 
@@ -107,17 +59,16 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: AppColors.backgroundWhite,
-      // No top bar here! Put in the corner in drawer as requested by user
       endDrawer: _buildAppDrawer(context),
       body: Stack(
         children: [
-          // 1. MAIN SCROLLABLE CONTENT
+          // 1. MAIN SCROLLABLE CONTENT (Unified SingleChildScrollView)
           Positioned.fill(
             child: SingleChildScrollView(
-              controller: _currentRoute == '/' ? null : _scrollController,
+              controller: _scrollController,
               child: Column(
                 children: [
-                  _buildBody(),
+                  widget.child ?? HomeScreen(onNavigate: _navigateTo),
                   CustomFooter(onNavigate: _navigateTo),
                 ],
               ),
@@ -294,7 +245,7 @@ class _MainShellState extends State<MainShell> {
     required String title,
     required String route,
   }) {
-    final bool isActive = _currentRoute == route;
+    final bool isActive = widget.currentPath == route;
     return ListTile(
       leading: Icon(
         icon,

@@ -3,7 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
 import 'data/services/catalog_service.dart';
-import 'presentation/screens/main_shell.dart';
+import 'presentation/routes/app_router.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,10 +16,11 @@ class AlsiddiqFactoryApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: '${AppStrings.appTitle} | ${AppStrings.appSlogan}',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      routerConfig: appRouter,
       
       // Complete Arabic RTL Localization
       locale: const Locale('ar', 'SA'),
@@ -33,11 +34,6 @@ class AlsiddiqFactoryApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-
-      home: const Directionality(
-        textDirection: TextDirection.rtl,
-        child: MainShell(),
-      ),
     );
   }
 }
