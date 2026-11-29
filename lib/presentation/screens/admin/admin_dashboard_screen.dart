@@ -1,0 +1,1047 @@
+import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../data/models/category_model.dart';
+import '../../../data/models/product_model.dart';
+import '../../../data/services/catalog_service.dart';
+import '../../widgets/responsive_layout.dart';
+
+class AdminDashboardScreen extends StatefulWidget {
+  final Function(String route) onNavigate;
+
+  const AdminDashboardScreen({super.key, required this.onNavigate});
+
+  @override
+  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+}
+
+class _AdminDashboardScreenState extends State<AdminDashboardScreen>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  final CatalogService _catalog = CatalogService.instance;
+
+  String _searchQuery = '';
+  String? _selectedCategoryFilter;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _catalog.addListener(_onCatalogChanged);
+  }
+
+  @override
+  void dispose() {
+    _catalog.removeListener(_onCatalogChanged);
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  void _onCatalogChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDesktop = ResponsiveLayout.isDesktop(context);
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F6F9),
+      body: SingleChildScrollView(
+        padding: EdgeInsets.symmetric(
+          horizontal: isDesktop ? 48.0 : 16.0,
+          vertical: 24.0,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1300),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. Top Header Bar
+                _buildHeader(context, isDesktop),
+
+                const SizedBox(height: 24),
+
+                // 2. Overview Stats Cards
+                _buildStatsGrid(context, isDesktop),
+
+                const SizedBox(height: 32),
+
+                // 3. Tabs Navigation
+                _buildTabBar(),
+
+                const SizedBox(height: 24),
+
+                // 4. Tab Content
+                AnimatedBuilder(
+                  animation: _tabController,
+                  builder: (context, _) {
+                    return _tabController.index == 0
+                        ? _buildCategoriesSection(isDesktop)
+                        : _buildProductsSection(isDesktop);
+                  },
+                ),
+
+                const SizedBox(height: 48),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- 1. Top Header ---
+  Widget _buildHeader(BuildContext context, bool isDesktop) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.borderLight),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(6),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryGreen.withAlpha(25),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.admin_panel_settings_rounded,
+                  color: AppColors.primaryGreen,
+                  size: 30,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text(
+                    'لوحة تحكم المدير',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'إدارة الأقسام والمنتجات الأساسية والفرعية - الصديق الصيفي',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _confirmResetDefaults(context),
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('استعادة الافتراضي'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF64748B),
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                ),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton.icon(
+                onPressed: () => widget.onNavigate('/'),
+                icon: const Icon(Icons.storefront_rounded, size: 18),
+                label: const Text('العودة للمتجر'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryGreen,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- 2. Stats Grid ---
+  Widget _buildStatsGrid(BuildContext context, bool isDesktop) {
+    final categories = _catalog.categories;
+    final products = _catalog.products;
+    final featuredCount = products.where((p) => p.isFeatured).length;
+
+    return Row(
+      children: [
+        Expanded(
+          child: _buildStatCard(
+            title: 'إجمالي الأقسام الرئيسية',
+            value: '${categories.length}',
+            icon: Icons.category_rounded,
+            color: const Color(0xFF059669),
+            bgAlpha: 20,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: _buildStatCard(
+            title: 'إجمالي المنتجات',
+            value: '${products.length}',
+            icon: Icons.inventory_2_rounded,
+            color: const Color(0xFF2563EB),
+            bgAlpha: 20,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: _buildStatCard(
+            title: 'المنتجات المميزة',
+            value: '$featuredCount',
+            icon: Icons.star_rounded,
+            color: const Color(0xFFD97706),
+            bgAlpha: 20,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatCard({
+    required String title,
+    required String value,
+    required IconData icon,
+    required Color color,
+    required int bgAlpha,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderLight),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(4),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: color.withAlpha(bgAlpha),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: color, size: 26),
+          ),
+          const SizedBox(width: 16),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF64748B),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- 3. Tab Bar ---
+  Widget _buildTabBar() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderLight),
+      ),
+      child: TabBar(
+        controller: _tabController,
+        labelColor: AppColors.primaryGreen,
+        unselectedLabelColor: const Color(0xFF64748B),
+        indicatorColor: AppColors.primaryGreen,
+        indicatorWeight: 3,
+        labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+        tabs: const [
+          Tab(
+            icon: Icon(Icons.view_quilt_rounded),
+            text: 'الأقسام الرئيسية',
+          ),
+          Tab(
+            icon: Icon(Icons.inventory_rounded),
+            text: 'إدارة المنتجات',
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- 4. Categories Section ---
+  Widget _buildCategoriesSection(bool isDesktop) {
+    final categories = _catalog.categories;
+
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'قائمة الأقسام الرئيسية (${categories.length})',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            ElevatedButton.icon(
+              onPressed: () => _openCategoryDialog(context),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('إضافة قسم رئيسي جديد'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryGreen,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: categories.length,
+          separatorBuilder: (context, index) => const SizedBox(height: 12),
+          itemBuilder: (context, index) {
+            final cat = categories[index];
+            final prodCount = _catalog.getProductsByCategory(cat.id).length;
+
+            return Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.borderLight),
+              ),
+              child: Row(
+                children: [
+                  // Category Thumbnail
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: 70,
+                      height: 70,
+                      color: const Color(0xFFF1F5F9),
+                      child: cat.imageUrl.startsWith('assets/')
+                          ? Image.asset(cat.imageUrl, fit: BoxFit.contain)
+                          : Image.network(
+                              cat.imageUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) => const Icon(
+                                Icons.image_not_supported_rounded,
+                                color: Colors.grey,
+                              ),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+
+                  // Category Info
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              cat.title,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                            if (cat.badge.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryGreen.withAlpha(20),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  cat.badge,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.primaryGreenDark,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          cat.description,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'المعرف: ${cat.id}  •  عدد المنتجات: $prodCount',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF94A3B8),
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Actions
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => _openCategoryDialog(context, category: cat),
+                        icon: const Icon(Icons.edit_outlined, size: 20),
+                        color: const Color(0xFF2563EB),
+                        tooltip: 'تعديل القسم',
+                      ),
+                      IconButton(
+                        onPressed: () => _confirmDeleteCategory(context, cat),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                        color: const Color(0xFFDC2626),
+                        tooltip: 'حذف القسم',
+                      ),
+                      IconButton(
+                        onPressed: () => widget.onNavigate('/category/${cat.id}'),
+                        icon: const Icon(Icons.open_in_new_rounded, size: 20),
+                        color: const Color(0xFF059669),
+                        tooltip: 'عرض في المتجر',
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  // --- 5. Products Section ---
+  Widget _buildProductsSection(bool isDesktop) {
+    var products = _catalog.products;
+
+    if (_selectedCategoryFilter != null && _selectedCategoryFilter!.isNotEmpty) {
+      products = products.where((p) => p.categoryId == _selectedCategoryFilter).toList();
+    }
+
+    if (_searchQuery.trim().isNotEmpty) {
+      final q = _searchQuery.trim().toLowerCase();
+      products = products
+          .where((p) => p.name.toLowerCase().contains(q) || p.code.toLowerCase().contains(q))
+          .toList();
+    }
+
+    final categories = _catalog.categories;
+
+    return Column(
+      children: [
+        // Controls bar: Search, Filter, Add Button
+        Row(
+          children: [
+            // Search Input
+            Expanded(
+              flex: 4,
+              child: TextField(
+                decoration: InputDecoration(
+                  hintText: 'البحث عن منتج بالاسم أو الكود...',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: AppColors.borderLight),
+                  ),
+                ),
+                onChanged: (val) => setState(() => _searchQuery = val),
+              ),
+            ),
+            const SizedBox(width: 12),
+
+            // Category Filter Dropdown
+            Expanded(
+              flex: 3,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.borderLight),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    isExpanded: true,
+                    value: _selectedCategoryFilter,
+                    hint: const Text('جميع الأقسام'),
+                    items: [
+                      const DropdownMenuItem(
+                        value: null,
+                        child: Text('جميع الأقسام'),
+                      ),
+                      ...categories.map((c) => DropdownMenuItem(
+                            value: c.id,
+                            child: Text(c.title),
+                          )),
+                    ],
+                    onChanged: (val) => setState(() => _selectedCategoryFilter = val),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+
+            // Add Product Button
+            ElevatedButton.icon(
+              onPressed: () => _openProductDialog(context),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('إضافة منتج جديد'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryGreen,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 20),
+
+        Text(
+          'المنتجات المعروضة (${products.length})',
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF0F172A),
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: products.length,
+          separatorBuilder: (context, index) => const SizedBox(height: 12),
+          itemBuilder: (context, index) {
+            final prod = products[index];
+            final cat = _catalog.getCategoryById(prod.categoryId);
+
+            return Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.borderLight),
+              ),
+              child: Row(
+                children: [
+                  // Product Thumbnail
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: 70,
+                      height: 70,
+                      color: const Color(0xFFF1F5F9),
+                      child: prod.imageUrl.startsWith('assets/')
+                          ? Image.asset(prod.imageUrl, fit: BoxFit.contain)
+                          : Image.network(
+                              prod.imageUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) => const Icon(
+                                Icons.image_not_supported_rounded,
+                                color: Colors.grey,
+                              ),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+
+                  // Product Details
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              prod.name,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                            if (prod.badge.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF2563EB).withAlpha(15),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  prod.badge,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFF2563EB),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (prod.isFeatured) ...[
+                              const SizedBox(width: 6),
+                              const Icon(Icons.star_rounded, size: 16, color: Color(0xFFD97706)),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          prod.shortDescription,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'الكود: ${prod.code}  •  القسم: ${cat?.title ?? prod.categoryId}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF94A3B8),
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Actions
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => _openProductDialog(context, product: prod),
+                        icon: const Icon(Icons.edit_outlined, size: 20),
+                        color: const Color(0xFF2563EB),
+                        tooltip: 'تعديل المنتج',
+                      ),
+                      IconButton(
+                        onPressed: () => _confirmDeleteProduct(context, prod),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                        color: const Color(0xFFDC2626),
+                        tooltip: 'حذف المنتج',
+                      ),
+                      IconButton(
+                        onPressed: () => widget.onNavigate('/product/${prod.id}'),
+                        icon: const Icon(Icons.open_in_new_rounded, size: 20),
+                        color: const Color(0xFF059669),
+                        tooltip: 'عرض المنتج بالمتجر',
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  // --- Category Dialog (Add / Edit) ---
+  void _openCategoryDialog(BuildContext context, {CategoryModel? category}) {
+    final isEdit = category != null;
+    final titleCtrl = TextEditingController(text: category?.title ?? '');
+    final showcaseCtrl = TextEditingController(text: category?.showcaseTitle ?? '');
+    final descCtrl = TextEditingController(text: category?.description ?? '');
+    final imageCtrl = TextEditingController(text: category?.imageUrl ?? 'assets/images/ac_side.png');
+    final badgeCtrl = TextEditingController(text: category?.badge ?? '');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isEdit ? 'تعديل القسم الرئيسي' : 'إضافة قسم رئيسي جديد'),
+        content: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'اسم القسم (مثال: المكيفات الصحراوية)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: showcaseCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'العنوان الترويجي للبطاقة الزجاجية (سطران مع \\n)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: descCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'وصف القسم',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: imageCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'مسار أو رابط الصورة الرئيسية',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: badgeCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'شارة القسم (اختياري مثل: الأكثر طلباً)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (titleCtrl.text.trim().isEmpty) return;
+
+              final updated = CategoryModel(
+                id: category?.id ?? 'cat_${DateTime.now().millisecondsSinceEpoch}',
+                title: titleCtrl.text.trim(),
+                showcaseTitle: showcaseCtrl.text.trim(),
+                description: descCtrl.text.trim(),
+                imageUrl: imageCtrl.text.trim(),
+                trioImages: category?.trioImages ?? [
+                  imageCtrl.text.trim(),
+                  imageCtrl.text.trim(),
+                  imageCtrl.text.trim(),
+                ],
+                iconCode: category?.iconCode ?? 'inventory_2',
+                productCount: category?.productCount ?? 0,
+                badge: badgeCtrl.text.trim(),
+              );
+
+              if (isEdit) {
+                _catalog.updateCategory(updated);
+              } else {
+                _catalog.addCategory(updated);
+              }
+              Navigator.pop(ctx);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryGreen,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(isEdit ? 'حفظ التعديلات' : 'إضافة القسم'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- Product Dialog (Add / Edit) ---
+  void _openProductDialog(BuildContext context, {ProductModel? product}) {
+    final isEdit = product != null;
+    final nameCtrl = TextEditingController(text: product?.name ?? '');
+    final codeCtrl = TextEditingController(text: product?.code ?? '');
+    final shortDescCtrl = TextEditingController(text: product?.shortDescription ?? '');
+    final detailedDescCtrl = TextEditingController(text: product?.detailedDescription ?? '');
+    final imageCtrl = TextEditingController(text: product?.imageUrl ?? 'assets/images/ac_side.png');
+    final badgeCtrl = TextEditingController(text: product?.badge ?? '');
+
+    String selectedCategory = product?.categoryId ??
+        (_catalog.categories.isNotEmpty ? _catalog.categories.first.id : 'air_conditioners');
+    bool isFeatured = product?.isFeatured ?? false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(isEdit ? 'تعديل المنتج' : 'إضافة منتج أساسي أو فرعي جديد'),
+          content: SizedBox(
+            width: 580,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Category Dropdown
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedCategory,
+                    decoration: const InputDecoration(
+                      labelText: 'القسم الرئيسي التابع له المنتج',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: _catalog.categories
+                        .map((c) => DropdownMenuItem(
+                              value: c.id,
+                              child: Text(c.title),
+                            ))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setDialogState(() => selectedCategory = val);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'اسم المنتج بالكامل',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: codeCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'كود المنتج (مثال: ASD-AC-500)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: badgeCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'شارة (مثال: الأكثر مبيعاً)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  TextField(
+                    controller: shortDescCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'وصف تسويقي مختصر',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  TextField(
+                    controller: detailedDescCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'الوصف التفصيلي للمنتج',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  TextField(
+                    controller: imageCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'رابط أو مسار الصورة الرئيسية',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  SwitchListTile(
+                    title: const Text('تمييز المنتج (عرضه في الواجهة المميزة)'),
+                    value: isFeatured,
+                    activeTrackColor: AppColors.primaryGreen,
+                    onChanged: (val) => setDialogState(() => isFeatured = val),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (nameCtrl.text.trim().isEmpty) return;
+
+                final updated = ProductModel(
+                  id: product?.id ?? 'prod_${DateTime.now().millisecondsSinceEpoch}',
+                  categoryId: selectedCategory,
+                  name: nameCtrl.text.trim(),
+                  code: codeCtrl.text.trim(),
+                  shortDescription: shortDescCtrl.text.trim(),
+                  detailedDescription: detailedDescCtrl.text.trim(),
+                  imageUrl: imageCtrl.text.trim(),
+                  galleryImages: product?.galleryImages ?? [imageCtrl.text.trim()],
+                  specifications: product?.specifications ?? {
+                    'الضمان': 'سنتان شامل',
+                    'بلد الصنع': 'صناعة وطنية سعودية',
+                  },
+                  isFeatured: isFeatured,
+                  badge: badgeCtrl.text.trim(),
+                );
+
+                if (isEdit) {
+                  _catalog.updateProduct(updated);
+                } else {
+                  _catalog.addProduct(updated);
+                }
+                Navigator.pop(ctx);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryGreen,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(isEdit ? 'حفظ التعديلات' : 'إضافة المنتج'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // --- Confirm Deletions ---
+  void _confirmDeleteCategory(BuildContext context, CategoryModel cat) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تأكيد حذف القسم'),
+        content: Text('هل أنت متأكد من حذف قسم "${cat.title}" وجميع المنتجات المرتبطة به؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          ElevatedButton(
+            onPressed: () {
+              _catalog.deleteCategory(cat.id);
+              Navigator.pop(ctx);
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+            child: const Text('نعم، احذف', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteProduct(BuildContext context, ProductModel prod) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تأكيد حذف المنتج'),
+        content: Text('هل أنت متأكد من حذف منتج "${prod.name}"؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          ElevatedButton(
+            onPressed: () {
+              _catalog.deleteProduct(prod.id);
+              Navigator.pop(ctx);
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+            child: const Text('نعم، احذف', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmResetDefaults(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('استعادة البيانات الافتراضية'),
+        content: const Text('سيتم استعادة جميع الأقسام والمنتجات الأصلية للمصنع. هل تود المتابعة؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          ElevatedButton(
+            onPressed: () {
+              _catalog.resetToDefaults();
+              Navigator.pop(ctx);
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryGreen),
+            child: const Text('استعادة الافتراضي', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+}

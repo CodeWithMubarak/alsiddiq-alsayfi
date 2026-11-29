@@ -1,0 +1,566 @@
+import 'package:flutter/material.dart';
+import '../../../core/constants/app_assets.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_strings.dart';
+import '../../../data/services/catalog_service.dart';
+import '../../widgets/glass_category_card.dart';
+import '../../widgets/interactive_hero_logo.dart';
+import '../../widgets/responsive_layout.dart';
+import '../../widgets/stat_badge.dart';
+
+class HomeScreen extends StatefulWidget {
+  final Function(String route) onNavigate;
+  final ScrollController? scrollController;
+
+  const HomeScreen({
+    super.key,
+    required this.onNavigate,
+    this.scrollController,
+  });
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final ScrollController _categoryScrollController = ScrollController();
+
+  void _scrollHorizontal(bool forward) {
+    if (!_categoryScrollController.hasClients) return;
+    const double step = 800.0;
+    final double target = forward
+        ? (_categoryScrollController.offset + step)
+        : (_categoryScrollController.offset - step);
+
+    _categoryScrollController.animateTo(
+      target.clamp(0.0, _categoryScrollController.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  void dispose() {
+    _categoryScrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDesktop = ResponsiveLayout.isDesktop(context);
+
+    return SingleChildScrollView(
+      controller: widget.scrollController,
+      child: Column(
+        children: [
+          // 1. HERO SECTION: CENTERED TRANSPARENT LOGO (NO TEXT BESIDE IT)
+          _buildHeroSection(context, isDesktop),
+
+          const SizedBox(height: 10),
+
+          // 2. THE 5 MAIN PRODUCT CATEGORIES (HORIZONTAL RTL SCROLLING - EXACT SAME SIZE)
+          _buildHorizontalCategoriesSection(context, isDesktop),
+
+          const SizedBox(height: 60),
+
+          // 3. TRUST BADGES STRIP
+          _buildTrustBadgesSection(context, isDesktop),
+
+          const SizedBox(height: 60),
+
+          // 4. ABOUT TEASER SECTION
+          _buildAboutTeaserSection(context, isDesktop),
+
+          const SizedBox(height: 60),
+
+          // 5. CALL TO ACTION BANNER
+          _buildCtaBanner(context, isDesktop),
+
+          const SizedBox(height: 60),
+        ],
+      ),
+    );
+  }
+
+  // 1. Hero Section: Powerful Interactive 3D Transparent Logo
+  Widget _buildHeroSection(BuildContext context, bool isDesktop) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? 64.0 : 20.0,
+        vertical: isDesktop ? 28.0 : 16.0,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1240),
+          child: InteractiveHeroLogo(
+            logoPath: AppAssets.logo,
+            isDesktop: isDesktop,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 2. Horizontal Categories Section (عرض زجاجي رمادي مائل للأبيض مع تفاعل وبروز)
+  Widget _buildHorizontalCategoriesSection(
+      BuildContext context, bool isDesktop) {
+    final categories = CatalogService.instance.categories;
+
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFFF6F8FA),
+            Color(0xFFECEFF3),
+          ],
+        ),
+      ),
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? 48.0 : 16.0,
+        vertical: 48.0,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1300),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Section Header with Title and Horizontal Scroll Navigation Buttons
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryGreen.withAlpha(22),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: AppColors.primaryGreen.withAlpha(80),
+                            ),
+                          ),
+                          child: const Text(
+                            'خطوط الإنتاج والتصنيع',
+                            style: TextStyle(
+                              color: AppColors.primaryGreenDark,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          AppStrings.categoriesSectionTitle,
+                          style: TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF0F172A),
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          AppStrings.categoriesSectionSubtitle,
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Horizontal Scroll Navigation Buttons (RTL)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(
+                        color: const Color(0xFFE2E8F0),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withAlpha(12),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Scroll Right (Previous in RTL)
+                        IconButton(
+                          onPressed: () => _scrollHorizontal(false),
+                          icon: const Icon(Icons.arrow_forward_ios_rounded,
+                              size: 15),
+                          color: const Color(0xFF1E293B),
+                          tooltip: 'التمرير لليمين',
+                        ),
+                        Container(
+                          width: 1,
+                          height: 18,
+                          color: const Color(0xFFE2E8F0),
+                        ),
+                        // Scroll Left (Next in RTL)
+                        IconButton(
+                          onPressed: () => _scrollHorizontal(true),
+                          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                              size: 15),
+                          color: AppColors.primaryGreen,
+                          tooltip: 'التمرير لليسار',
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 28),
+
+              // THE HORIZONTAL LIST (مستطيل زجاجي ذو توهج خلفي أسود و3 صور جهة اليمين ووصف يسار)
+              SizedBox(
+                height: isDesktop ? 480 : 530,
+                child: ListView.builder(
+                  controller: _categoryScrollController,
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(vertical: 14.0),
+                  itemCount: categories.length,
+                  itemBuilder: (context, index) {
+                    final cat = categories[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(left: 30.0),
+                      child: GlassCategoryCard(
+                        category: cat,
+                        width: isDesktop ? 780 : 340,
+                        height: isDesktop ? 440 : 490,
+                        onTap: () =>
+                            widget.onNavigate('/category/${cat.id}'),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 3. Trust Badges Section
+  Widget _buildTrustBadgesSection(BuildContext context, bool isDesktop) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: isDesktop ? 64.0 : 20.0),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1240),
+          child: Wrap(
+            spacing: 20,
+            runSpacing: 20,
+            children: [
+              _buildStatItem(
+                context,
+                isDesktop,
+                Icons.verified_rounded,
+                'مطابقة المواصفات',
+                'تصنيع مطابق للمقاييس الهندسية المعتمدة',
+              ),
+              _buildStatItem(
+                context,
+                isDesktop,
+                Icons.precision_manufacturing_rounded,
+                'طاقة إنتاجية كبرى',
+                'خطوط إنتاج متقدمة لتلبية كبرى المشاريع',
+              ),
+              _buildStatItem(
+                context,
+                isDesktop,
+                Icons.security_rounded,
+                'ضمان شامل',
+                'ضمان حقيقي وقطع غيار أصلية متوفرة دائماً',
+              ),
+              _buildStatItem(
+                context,
+                isDesktop,
+                Icons.support_agent_rounded,
+                'دعم وصيانة احترافية',
+                'فريق هندسي متخصص للمساندة والمتابعة',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatItem(
+    BuildContext context,
+    bool isDesktop,
+    IconData icon,
+    String title,
+    String desc,
+  ) {
+    final width =
+        isDesktop ? 280.0 : (MediaQuery.of(context).size.width - 60) / 2;
+    return SizedBox(
+      width: width > 260 ? width : double.infinity,
+      child: StatBadge(
+        icon: icon,
+        title: title,
+        description: desc,
+      ),
+    );
+  }
+
+  // 4. About Teaser Section
+  Widget _buildAboutTeaserSection(BuildContext context, bool isDesktop) {
+    return Container(
+      color: AppColors.backgroundSoft,
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? 64.0 : 20.0,
+        vertical: 70.0,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1240),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (isDesktop) ...[
+                Expanded(
+                  flex: 5,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Stack(
+                      children: [
+                        Image.network(
+                          'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=900&q=80',
+                          height: 380,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              Container(
+                            height: 380,
+                            color: AppColors.primaryGreenDark,
+                            child: const Center(
+                              child: Icon(
+                                Icons.eco_rounded,
+                                size: 80,
+                                color: Colors.white54,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 20,
+                          right: 20,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withAlpha(30),
+                                  blurRadius: 10,
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.star_rounded,
+                                  color: AppColors.secondaryBrown,
+                                  size: 26,
+                                ),
+                                const SizedBox(width: 8),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: const [
+                                    Text(
+                                      'خبرة متراكمة وجودة معتمدة',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                        color: AppColors.textBlack,
+                                      ),
+                                    ),
+                                    Text(
+                                      'دقة متناهية في كل تفصيلة',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 50),
+              ],
+              Expanded(
+                flex: 6,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.secondaryBrownSurface,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: AppColors.secondaryBrown.withAlpha(50),
+                        ),
+                      ),
+                      child: const Text(
+                        AppStrings.aboutBadge,
+                        style: TextStyle(
+                          color: AppColors.secondaryBrown,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      AppStrings.aboutSectionTitle,
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textBlack,
+                          ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'نعمل في الصديق الصيفي على تقديم أحدث منتجات التكييف والتبريد والصناعات المعدنية والكهربائية بمعايير عالمية، واضعين الجودة والمتانة في مقدمة أولوياتنا لضمان رضا عملائنا في جميع القطاعات.',
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: AppColors.textDark,
+                        height: 1.7,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton.icon(
+                      onPressed: () => widget.onNavigate('/about'),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                      label: const Text('تعرف أكثر علينا'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryGreen,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 14,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 5. Call to Action Banner
+  Widget _buildCtaBanner(BuildContext context, bool isDesktop) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: isDesktop ? 64.0 : 20.0),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1240),
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: isDesktop ? 48.0 : 24.0,
+              vertical: 40.0,
+            ),
+            decoration: BoxDecoration(
+              gradient: AppColors.brandGradient,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryGreen.withAlpha(60),
+                  blurRadius: 25,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Text(
+                        'هل لديك مشروع أو استفسار عن مواصفات المنتجات؟',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'تواصل مباشرة مع فريق المبيعات والمشاريع للحصول على أفضل عروض الأسعار والحلول المناسبة.',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 14,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (isDesktop) const SizedBox(width: 32),
+                if (isDesktop)
+                  ElevatedButton(
+                    onPressed: () => widget.onNavigate('/contact'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.primaryGreen,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 28,
+                        vertical: 18,
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      elevation: 4,
+                    ),
+                    child: const Text('تواصل معنا الآن'),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+

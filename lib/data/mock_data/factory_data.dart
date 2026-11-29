@@ -1,0 +1,316 @@
+import '../models/category_model.dart';
+import '../models/product_model.dart';
+
+class FactoryData {
+  static const List<CategoryModel> categories = [
+    CategoryModel(
+      id: 'air_conditioners',
+      title: 'المكيفات',
+      showcaseTitle: 'مجموعة المكيفات\nبالأحجام المختلفة',
+      description:
+          'أنظمة ومكيفات صحراوية وتبريد متطورة مصممة لمقاومة أقصى درجات الحرارة بكفاءة استهلاك مثالية.',
+      imageUrl: 'assets/images/ac_side.png',
+      trioImages: [
+        'assets/images/ac_side.png',
+        'assets/images/ac_front.png',
+        'assets/images/ac_iso.png',
+      ],
+      iconCode: 'ac_unit',
+      productCount: 8,
+      badge: 'الأكثر طلباً صيفاً',
+    ),
+    CategoryModel(
+      id: 'large_air_conditioners',
+      title: 'المكيفات الكبيرة',
+      showcaseTitle: 'مجموعة المكيفات\nالكبيرة والصناعية',
+      description:
+          'وحدات تكييف صناعية ضخمة للمصانع، المستودعات، الصالات والمشاريع التجارية الكبرى بقوة دفع هائلة.',
+      imageUrl: 'assets/images/ac_main.png',
+      trioImages: [
+        'assets/images/ac_main.png',
+        'assets/images/ac_side.png',
+        'assets/images/ac_iso.png',
+      ],
+      iconCode: 'hvac',
+      productCount: 6,
+      badge: 'مشاريع ومستودعات',
+    ),
+    CategoryModel(
+      id: 'refrigerators',
+      title: 'البرادات',
+      showcaseTitle: 'مجموعة برادات المياه\nالنقـية ستانلس ستيل',
+      description:
+          'برادات ماء نقية من الستانلس ستيل المقاوم للصدأ وثلاجات تبريد للمساجد، المدارس والمصانع.',
+      imageUrl: 'assets/images/cooler_front.png',
+      trioImages: [
+        'assets/images/cooler_front.png',
+        'assets/images/ac_front.png',
+        'assets/images/cooler_front.png',
+      ],
+      iconCode: 'kitchen',
+      productCount: 7,
+      badge: 'ستانلس ستيل 304',
+    ),
+    CategoryModel(
+      id: 'boxes',
+      title: 'الصناديق',
+      showcaseTitle: 'مجموعة الصناديق\nوالكبائن المعدنية',
+      description:
+          'صناديق معدنية مجلفنة، كبائن حماية متينة، وصناديق عدادات مقاومة للعوامل الجوية الصعبة.',
+      imageUrl: 'assets/images/box_front.png',
+      trioImages: [
+        'assets/images/box_front.png',
+        'assets/images/ac_iso.png',
+        'assets/images/box_front.png',
+      ],
+      iconCode: 'inventory_2',
+      productCount: 10,
+      badge: 'حديد مجلفن معالج',
+    ),
+    CategoryModel(
+      id: 'electrical_industries',
+      title: 'الصناعات الكهربائية',
+      showcaseTitle: 'مجموعة الصناعات\nواللوحات الكهربائية',
+      description:
+          'لوحات توزيع كهربائية رئيسية وفرعية وكبائن تحكم آلي مصنعة بأعلى درجات الأمان والسلامة.',
+      imageUrl: 'assets/images/panel_front.png',
+      trioImages: [
+        'assets/images/panel_front.png',
+        'assets/images/ac_main.png',
+        'assets/images/panel_front.png',
+      ],
+      iconCode: 'bolt',
+      productCount: 9,
+      badge: 'مطابقة لمواصفات ساسو SASO',
+    ),
+  ];
+
+  static const List<ProductModel> products = [
+    // 1. المكيفات
+    ProductModel(
+      id: 'ac_01',
+      categoryId: 'air_conditioners',
+      name: 'مكيف الصديق الصحراوي الاقتصادي 1/4 حصان',
+      code: 'ASD-AC-250',
+      shortDescription:
+          'تبريد عالي الفعالية مع تدفق هواء هادئ واستهلاك اقتصادي للطاقة.',
+      detailedDescription:
+          'مكيف صحراوي مصمم بهيكل مقاوم للصدأ والتآكل، مزود بقش أو خلايا كرتونية عالية الجودة لترطيب وتبريد الهواء وتوزيعه بكفاءة في الأجواء الجافة والحارة.',
+      imageUrl:
+          'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=800&q=80',
+      specifications: {
+        'القدرة': '1/4 حصان',
+        'معدل تدفق الهواء': '3500 م³/ساعة',
+        'نوع الوسيط': 'كرتون سويدي عالي الكثافة',
+        'مادة الهيكل': 'صاج مجلفن مدهون بودرة إلكتروستاتيك',
+        'الجهد الكهربائي': '220 فولت / 60 هرتز',
+      },
+      isFeatured: true,
+      badge: 'الأكثر مبيعاً',
+    ),
+    ProductModel(
+      id: 'ac_02',
+      categoryId: 'air_conditioners',
+      name: 'مكيف الصديق الصحراوي المطور 1/2 حصان',
+      code: 'ASD-AC-500',
+      shortDescription:
+          'قوة تبريد مضاعفة للمنازل والاستراحات والمساحات المتوسطة.',
+      detailedDescription:
+          'يتميز بمروحة مصممة ديناميكياً لتقليل الضوضاء وزيادة قوة الدفع مع مضخة ماء عالية التحمل ونظام توزيع مائي متوازن.',
+      imageUrl:
+          'https://images.unsplash.com/photo-1585338107529-13afc5f02586?auto=format&fit=crop&w=800&q=80',
+      specifications: {
+        'القدرة': '1/2 حصان',
+        'معدل تدفق الهواء': '5500 م³/ساعة',
+        'سعة الخزان': '60 لتر',
+        'نظام التبريد': 'خلايا سيلولوز 10 سم',
+        'الضمان': 'سنتان شامل',
+      },
+      isFeatured: true,
+      badge: 'جديد',
+    ),
+
+    // 2. المكيفات الكبيرة
+    ProductModel(
+      id: 'lac_01',
+      categoryId: 'large_air_conditioners',
+      name: 'مكيف صحراوي صناعي مركزي 1.5 حصان',
+      code: 'ASD-IND-150',
+      shortDescription:
+          'وحدة مركزية عملاقة مخصصة للمصانع، المستودعات وقاعات المناسبات.',
+      detailedDescription:
+          'مكيف صناعي ضخم بنظام دفع أمامي أو سفلي، هيكل حديدي سميك مجلفن ومقاوم للعوامل الجوية، مصمم للعمل المتواصل 24/7 تحت أقصى درجات الحرارة.',
+      imageUrl:
+          'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=800&q=80',
+      specifications: {
+        'القدرة': '1.5 حصان (صناعي)',
+        'معدل تدفق الهواء': '18,000 م³/ساعة',
+        'الموتور': 'نحاس نقي فئة F عالي العزل',
+        'مخارج الهواء': 'سفلي / جانبي حسب الطلب',
+        'التحكم': 'لوحة إلكترونية رقمية مع ريموت تحكم',
+      },
+      isFeatured: true,
+      badge: 'قدرة فائقة',
+    ),
+    ProductModel(
+      id: 'lac_02',
+      categoryId: 'large_air_conditioners',
+      name: 'مكيف صناعي توربيني 2 حصان للمزارع والمصانع',
+      code: 'ASD-IND-200',
+      shortDescription: 'توربين هواء جبار يغطي مساحات شاسعة بتبريد منعش ورطب.',
+      detailedDescription:
+          'مخصص للمزارع النموذجية وحظائر الإنتاج وصالات العرض الكبيرة مع نظام تصريف أوتوماتيكي لمنع ترسب الأملاح.',
+      imageUrl:
+          'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80',
+      specifications: {
+        'القدرة': '2.0 حصان',
+        'معدل تدفق الهواء': '25,000 م³/ساعة',
+        'حجم خلايا التبريد': 'سمك 15 سم كرتون معالج',
+        'الوزن الصافي': '145 كجم',
+      },
+      isFeatured: false,
+    ),
+
+    // 3. البرادات
+    ProductModel(
+      id: 'ref_01',
+      categoryId: 'refrigerators',
+      name: 'برادة ماء ستانلس ستيل 3 بزبوز للمساجد والمدارس',
+      code: 'ASD-WTR-300',
+      shortDescription:
+          'خزان تبريد سريع مصنوع بالكامل من الستانلس ستيل الغذائي 304.',
+      detailedDescription:
+          'برادة ماء نقية مزودة بفلاتر تنقية متعددة المراحل وضاغط تبريد عالي الكفاءة يضمن ماءً بارداً طوال ساعات الذروة.',
+      imageUrl:
+          'https://images.unsplash.com/photo-1584992236310-6edddc08acff?auto=format&fit=crop&w=800&q=80',
+      specifications: {
+        'عدد الصنابير': '3 بزابيز نحاسية مطلية كروم',
+        'سعة التبريد': '75 لتر/ساعة',
+        'خامة التصنيع': 'ستانلس ستيل 304 غير قابل للصدأ',
+        'الكمبروسر': 'دانفوس / هايلي أصلي عالي التحمل',
+        'غاز التبريد': 'R134a صديق للبيئة',
+      },
+      isFeatured: true,
+      badge: 'جودة نقية',
+    ),
+    ProductModel(
+      id: 'ref_02',
+      categoryId: 'refrigerators',
+      name: 'برادة ماء عملاقة 5 بزبوز للمشاريع والمصانع',
+      code: 'ASD-WTR-500',
+      shortDescription:
+          'سعة تبريد كبرى تلبي الكثافة العالية وتجمعات العمال والمصلين.',
+      detailedDescription:
+          'هيكل مدعم بقاعدة مقاومة للصدمات وتصميم يسهل الصيانة والتنظيف الدوري مع صنبور سفلي لملء القوارير الكبيرة.',
+      imageUrl:
+          'https://images.unsplash.com/photo-1527515862127-a4fc05baf7a5?auto=format&fit=crop&w=800&q=80',
+      specifications: {
+        'عدد الصنابير': '5 بزابيز متينة',
+        'سعة التبريد': '120 لتر/ساعة',
+        'نظام التبريد': 'مكثف هوائي مع مروحة تبريد قوية',
+        'الأبعاد': '140 × 80 × 55 سم',
+      },
+      isFeatured: false,
+    ),
+
+    // 4. الصناديق
+    ProductModel(
+      id: 'box_01',
+      categoryId: 'boxes',
+      name: 'صندوق عدادات وكبائن حماية معدنية IP65',
+      code: 'ASD-BOX-65',
+      shortDescription:
+          'صناديق حماية معزولة ضد الغبار والماء والأمطار للشوارع والمباني.',
+      detailedDescription:
+          'صندوق مصنوع من الصاج المجلفن المقاوم للأكسدة بسماكات تبدأ من 1.5 مم وحتى 2.5 مم، مع قفل أمان ومفصلات غير قابلة للاختراق.',
+      imageUrl:
+          'https://images.unsplash.com/photo-1581092335397-9583fe92d232?auto=format&fit=crop&w=800&q=80',
+      specifications: {
+        'معيار الحماية': 'IP65 مقاوم للماء والأتربة',
+        'سماكة الصاج': '2.0 ملم مجلفن على الساخن',
+        'نوع الدهان': 'بوليستر حراري إلكتروستاتيك مقاوم للشمس',
+        'الملحقات': 'لوحة تركيب داخلية ومفتاح أمان خاص',
+      },
+      isFeatured: true,
+      badge: 'حماية متكاملة',
+    ),
+    ProductModel(
+      id: 'box_02',
+      categoryId: 'boxes',
+      name: 'كبينة أدوات وصناديق تجهيزات صناعية متينة',
+      code: 'ASD-BOX-IND',
+      shortDescription:
+          'كبائن مصممة للمستودعات وورش العمل والمنشآت لتنظيم المعدات.',
+      detailedDescription:
+          'أرفف داخلية قابلة للتعديل والتحميل الثقيل مع أبواب مزودة بقضبان تقوية ثلاثية.',
+      imageUrl:
+          'https://images.unsplash.com/photo-1586864387967-d02ef85d93e8?auto=format&fit=crop&w=800&q=80',
+      specifications: {
+        'القدرة التحميلية': 'تصل إلى 500 كجم',
+        'الأبعاد': '180 × 90 × 50 سم',
+        'مستوى العزل': 'مطاط مانع لتسرب الأتربة محيط بالأبواب',
+      },
+      isFeatured: false,
+    ),
+
+    // 5. الصناعات الكهربائية
+    ProductModel(
+      id: 'elec_01',
+      categoryId: 'electrical_industries',
+      name: 'لوحة توزيع كهربائية رئيسية MDB معتمدة',
+      code: 'ASD-ELEC-MDB',
+      shortDescription:
+          'لوحات توزيع رئيسية للمنشآت والمباني مطابقة لكود البناء السعودي.',
+      detailedDescription:
+          'لوحة توزيع متكاملة مجهزة بقواطع Schneider / ABB / دورمان سميث المعتمدة، مع بارات نحاسية نقية 99.9% معزولة حرارياً.',
+      imageUrl:
+          'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80',
+      specifications: {
+        'الجهد الاسمي': '380V / 220V 3 Phase',
+        'سعة التيار': 'تصل إلى 1600 أمبير',
+        'معايير الجودة': 'IEC 61439-1 / SASO',
+        'درجة الحماية': 'IP54 / IP55',
+      },
+      isFeatured: true,
+      badge: 'معتمد للمشاريع',
+    ),
+    ProductModel(
+      id: 'elec_02',
+      categoryId: 'electrical_industries',
+      name: 'لوحة تحويل أوتوماتيكي ATS للمولدات',
+      code: 'ASD-ELEC-ATS',
+      shortDescription:
+          'نظام تحويل ذكي وسريع بين شبكة الكهرباء العامة ومولدات الطوارئ.',
+      detailedDescription:
+          'تضمن استمرار تدفق الطاقة الكهربائية للمصانع والمستشفيات والمشاريع دون انقطاع مع حماية متكاملة ضد ارتفاع أو انخفاض الجهد.',
+      imageUrl:
+          'https://images.unsplash.com/photo-1508739773434-c26b3d09e071?auto=format&fit=crop&w=800&q=80',
+      specifications: {
+        'زمن التحويل': 'أقل من 3 ثوانٍ',
+        'وحدة التحكم': 'وحدة رقمية ذكية قابلة للبرمجة',
+        'الحمايات': 'Overload, Short Circuit, Phase Failure',
+      },
+      isFeatured: false,
+    ),
+  ];
+
+  static CategoryModel? getCategoryById(String id) {
+    try {
+      return categories.firstWhere((cat) => cat.id == id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static List<ProductModel> getProductsByCategoryId(String categoryId) {
+    return products.where((prod) => prod.categoryId == categoryId).toList();
+  }
+
+  static ProductModel? getProductById(String id) {
+    try {
+      return products.firstWhere((prod) => prod.id == id);
+    } catch (_) {
+      return null;
+    }
+  }
+}
