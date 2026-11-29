@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../mock_data/factory_data.dart';
@@ -25,6 +26,7 @@ class CatalogService extends ChangeNotifier {
   Future<void> init() async {
     if (_isInitialized) return;
 
+    // 1. Instant Local Cache Load (Fast First Paint)
     try {
       final prefs = await SharedPreferences.getInstance();
       final catJson = prefs.getString(_categoriesKey);
@@ -32,25 +34,99 @@ class CatalogService extends ChangeNotifier {
 
       if (catJson != null && catJson.isNotEmpty) {
         final List decoded = jsonDecode(catJson);
-        _categories = decoded.map((e) => CategoryModel.fromMap(Map<String, dynamic>.from(e))).toList();
+        _categories = decoded
+            .map((e) => CategoryModel.fromMap(Map<String, dynamic>.from(e)))
+            .toList();
       } else {
         _categories = List.from(FactoryData.categories);
       }
 
       if (prodJson != null && prodJson.isNotEmpty) {
         final List decoded = jsonDecode(prodJson);
-        _products = decoded.map((e) => ProductModel.fromMap(Map<String, dynamic>.from(e))).toList();
+        _products = decoded
+            .map((e) => ProductModel.fromMap(Map<String, dynamic>.from(e)))
+            .toList();
       } else {
         _products = List.from(FactoryData.products);
       }
     } catch (e) {
-      debugPrint('Error initializing CatalogService: $e');
+      debugPrint('Error loading local cache: $e');
       _categories = List.from(FactoryData.categories);
       _products = List.from(FactoryData.products);
     }
 
     _isInitialized = true;
     notifyListeners();
+
+    // 2. Initialize Cloud Firestore Real-time Sync
+    _initFirestoreSync();
+  }
+
+  void _initFirestoreSync() async {
+    try {
+      // Seed Firestore with factory data if collections are empty
+      await _seedFirestoreIfEmpty();
+
+      // Realtime listener for Categories
+      FirebaseFirestore.instance
+          .collection('categories')
+          .snapshots()
+          .listen((snapshot) {
+        if (snapshot.docs.isNotEmpty) {
+          _categories = snapshot.docs
+              .map((doc) => CategoryModel.fromMap(doc.data()))
+              .toList();
+          _saveToStorage();
+          notifyListeners();
+        }
+      }, onError: (e) {
+        debugPrint('Firestore categories stream error: $e');
+      });
+
+      // Realtime listener for Products
+      FirebaseFirestore.instance
+          .collection('products')
+          .snapshots()
+          .listen((snapshot) {
+        if (snapshot.docs.isNotEmpty) {
+          _products = snapshot.docs
+              .map((doc) => ProductModel.fromMap(doc.data()))
+              .toList();
+          _saveToStorage();
+          notifyListeners();
+        }
+      }, onError: (e) {
+        debugPrint('Firestore products stream error: $e');
+      });
+    } catch (e) {
+      debugPrint('Firestore sync initialization error: $e');
+    }
+  }
+
+  Future<void> _seedFirestoreIfEmpty() async {
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('categories')
+          .limit(1)
+          .get();
+      if (snap.docs.isEmpty) {
+        final batch = FirebaseFirestore.instance.batch();
+        for (final cat in FactoryData.categories) {
+          final docRef =
+              FirebaseFirestore.instance.collection('categories').doc(cat.id);
+          batch.set(docRef, cat.toMap());
+        }
+        for (final prod in FactoryData.products) {
+          final docRef =
+              FirebaseFirestore.instance.collection('products').doc(prod.id);
+          batch.set(docRef, prod.toMap());
+        }
+        await batch.commit();
+        debugPrint('Firestore successfully seeded with factory data!');
+      }
+    } catch (e) {
+      debugPrint('Firestore seed notice: $e');
+    }
   }
 
   Future<void> _saveToStorage() async {
@@ -77,7 +153,6 @@ class CatalogService extends ChangeNotifier {
   }
 
   Future<void> addCategory(CategoryModel category) async {
-    // If ID already exists, generate a unique one
     String uniqueId = category.id.trim();
     if (uniqueId.isEmpty) {
       uniqueId = 'cat_${DateTime.now().millisecondsSinceEpoch}';
@@ -92,11 +167,14 @@ class CatalogService extends ChangeNotifier {
       title: category.title,
       showcaseTitle: category.showcaseTitle,
       description: category.description,
-      imageUrl: category.imageUrl.isNotEmpty ? category.imageUrl : 'assets/images/ac_side.png',
+      imageUrl: category.imageUrl.isNotEmpty
+          ? category.imageUrl
+          : 'assets/images/ac_side.png',
       trioImages: category.trioImages.isNotEmpty
           ? category.trioImages
           : [category.imageUrl, category.imageUrl, category.imageUrl],
-      iconCode: category.iconCode.isNotEmpty ? category.iconCode : 'inventory_2',
+      iconCode:
+          category.iconCode.isNotEmpty ? category.iconCode : 'inventory_2',
       productCount: category.productCount,
       badge: category.badge,
     );
@@ -104,6 +182,16 @@ class CatalogService extends ChangeNotifier {
     _categories.add(newCat);
     await _saveToStorage();
     notifyListeners();
+
+    // Sync to Cloud Firestore
+    try {
+      await FirebaseFirestore.instance
+          .collection('categories')
+          .doc(newCat.id)
+          .set(newCat.toMap());
+    } catch (e) {
+      debugPrint('Firestore addCategory error: $e');
+    }
   }
 
   Future<void> updateCategory(CategoryModel category) async {
@@ -112,15 +200,34 @@ class CatalogService extends ChangeNotifier {
       _categories[index] = category;
       await _saveToStorage();
       notifyListeners();
+
+      // Sync to Cloud Firestore
+      try {
+        await FirebaseFirestore.instance
+            .collection('categories')
+            .doc(category.id)
+            .set(category.toMap(), SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('Firestore updateCategory error: $e');
+      }
     }
   }
 
   Future<void> deleteCategory(String categoryId) async {
     _categories.removeWhere((c) => c.id == categoryId);
-    // Also remove or reassign associated products
     _products.removeWhere((p) => p.categoryId == categoryId);
     await _saveToStorage();
     notifyListeners();
+
+    // Sync deletion to Cloud Firestore
+    try {
+      await FirebaseFirestore.instance
+          .collection('categories')
+          .doc(categoryId)
+          .delete();
+    } catch (e) {
+      debugPrint('Firestore deleteCategory error: $e');
+    }
   }
 
   // --- Product Operations ---
@@ -154,7 +261,9 @@ class CatalogService extends ChangeNotifier {
       code: product.code,
       shortDescription: product.shortDescription,
       detailedDescription: product.detailedDescription,
-      imageUrl: product.imageUrl.isNotEmpty ? product.imageUrl : 'assets/images/ac_side.png',
+      imageUrl: product.imageUrl.isNotEmpty
+          ? product.imageUrl
+          : 'assets/images/ac_side.png',
       galleryImages: product.galleryImages,
       specifications: product.specifications,
       isFeatured: product.isFeatured,
@@ -163,7 +272,7 @@ class CatalogService extends ChangeNotifier {
 
     _products.add(newProduct);
 
-    // Update product count in corresponding category
+    // Update count in category
     final catIndex = _categories.indexWhere((c) => c.id == product.categoryId);
     if (catIndex != -1) {
       final oldCat = _categories[catIndex];
@@ -178,10 +287,22 @@ class CatalogService extends ChangeNotifier {
         productCount: oldCat.productCount + 1,
         badge: oldCat.badge,
       );
+      // Sync category count update
+      updateCategory(_categories[catIndex]);
     }
 
     await _saveToStorage();
     notifyListeners();
+
+    // Sync to Cloud Firestore
+    try {
+      await FirebaseFirestore.instance
+          .collection('products')
+          .doc(newProduct.id)
+          .set(newProduct.toMap());
+    } catch (e) {
+      debugPrint('Firestore addProduct error: $e');
+    }
   }
 
   Future<void> updateProduct(ProductModel product) async {
@@ -190,6 +311,16 @@ class CatalogService extends ChangeNotifier {
       _products[index] = product;
       await _saveToStorage();
       notifyListeners();
+
+      // Sync to Cloud Firestore
+      try {
+        await FirebaseFirestore.instance
+            .collection('products')
+            .doc(product.id)
+            .set(product.toMap(), SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('Firestore updateProduct error: $e');
+      }
     }
   }
 
@@ -198,7 +329,6 @@ class CatalogService extends ChangeNotifier {
     if (prod != null) {
       _products.removeWhere((p) => p.id == productId);
 
-      // Decrement count in category
       final catIndex = _categories.indexWhere((c) => c.id == prod.categoryId);
       if (catIndex != -1) {
         final oldCat = _categories[catIndex];
@@ -214,11 +344,22 @@ class CatalogService extends ChangeNotifier {
             productCount: oldCat.productCount - 1,
             badge: oldCat.badge,
           );
+          updateCategory(_categories[catIndex]);
         }
       }
 
       await _saveToStorage();
       notifyListeners();
+
+      // Sync deletion to Cloud Firestore
+      try {
+        await FirebaseFirestore.instance
+            .collection('products')
+            .doc(productId)
+            .delete();
+      } catch (e) {
+        debugPrint('Firestore deleteProduct error: $e');
+      }
     }
   }
 
@@ -227,5 +368,22 @@ class CatalogService extends ChangeNotifier {
     _products = List.from(FactoryData.products);
     await _saveToStorage();
     notifyListeners();
+
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+      for (final cat in _categories) {
+        batch.set(
+            FirebaseFirestore.instance.collection('categories').doc(cat.id),
+            cat.toMap());
+      }
+      for (final prod in _products) {
+        batch.set(
+            FirebaseFirestore.instance.collection('products').doc(prod.id),
+            prod.toMap());
+      }
+      await batch.commit();
+    } catch (e) {
+      debugPrint('Firestore reset error: $e');
+    }
   }
 }
