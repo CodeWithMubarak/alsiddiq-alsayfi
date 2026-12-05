@@ -7,7 +7,7 @@
 
 ## 🌐 الرابط المباشر للمعاينة الحية (Live Demo)
 يمكن للعميل والجميع مشاهدة الموقع مباشرة بكافة التحديثات عبر الرابط الموحد:  
-👉 **[https://unti1-4dadd.web.app](https://unti1-4dadd.web.app)**
+👉 **[https://alsadeeq-alsayfi.web.app](https://alsadeeq-alsayfi.web.app)**
 
 ---
 
