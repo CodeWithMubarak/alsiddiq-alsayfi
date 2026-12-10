@@ -25,11 +25,10 @@ class FactoryData {
       showcaseTitle: 'مجموعة المكيفات\nالكبيرة والصناعية',
       description:
           'وحدات تكييف صناعية ضخمة للمصانع، المستودعات، الصالات والمشاريع التجارية الكبرى بقوة دفع هائلة.',
-      imageUrl: 'assets/images/ac_main.png',
+      imageUrl: 'assets/images/large_ac_1_v2.png',
       trioImages: [
-        'assets/images/ac_main.png',
-        'assets/images/ac_side.png',
-        'assets/images/ac_iso.png',
+        'assets/images/large_ac_1_v2.png',
+        'assets/images/large_ac_2_v2.png',
       ],
       iconCode: 'hvac',
       productCount: 6,
@@ -41,11 +40,11 @@ class FactoryData {
       showcaseTitle: 'مجموعة برادات المياه\nالنقـية ستانلس ستيل',
       description:
           'برادات ماء نقية من الستانلس ستيل المقاوم للصدأ وثلاجات تبريد للمساجد، المدارس والمصانع.',
-      imageUrl: 'assets/images/cooler_front.png',
+      imageUrl: 'assets/images/cooler_top_v2.png',
       trioImages: [
-        'assets/images/cooler_front.png',
-        'assets/images/ac_front.png',
-        'assets/images/cooler_front.png',
+        'assets/images/cooler_top_v2.png',
+        'assets/images/cooler_bl_v2.png',
+        'assets/images/cooler_br_v2.png',
       ],
       iconCode: 'kitchen',
       productCount: 7,
@@ -57,11 +56,11 @@ class FactoryData {
       showcaseTitle: 'مجموعة الصناديق\nوالكبائن المعدنية',
       description:
           'صناديق معدنية مجلفنة، كبائن حماية متينة، وصناديق عدادات مقاومة للعوامل الجوية الصعبة.',
-      imageUrl: 'assets/images/box_front.png',
+      imageUrl: 'assets/images/box_top_v2.png',
       trioImages: [
-        'assets/images/box_front.png',
-        'assets/images/ac_iso.png',
-        'assets/images/box_front.png',
+        'assets/images/box_top_v2.png',
+        'assets/images/box_bl_v2.png',
+        'assets/images/box_br_v2.png',
       ],
       iconCode: 'inventory_2',
       productCount: 10,

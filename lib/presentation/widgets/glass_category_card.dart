@@ -82,19 +82,101 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
     );
   }
 
+  Widget _buildImagesShowcase(List<String> images, {required bool isWide}) {
+    final topImage = images.isNotEmpty ? images[0] : widget.category.imageUrl;
+
+    if (images.length == 1) {
+      final h = isWide ? 310.0 : 220.0;
+      return Center(
+        child: AnimatedScale(
+          scale: _isHovered ? 1.04 : 1.0,
+          duration: const Duration(milliseconds: 250),
+          child: SizedBox(
+            height: h,
+            child: _buildProductThumb(topImage, height: h),
+          ),
+        ),
+      );
+    }
+
+    if (images.length == 2) {
+      final itemH = isWide ? 158.0 : 112.0;
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          AnimatedScale(
+            scale: _isHovered ? 1.03 : 1.0,
+            duration: const Duration(milliseconds: 250),
+            child: SizedBox(
+              height: itemH,
+              child: _buildProductThumb(topImage, height: itemH),
+            ),
+          ),
+          SizedBox(height: isWide ? 14 : 10),
+          AnimatedScale(
+            scale: _isHovered ? 1.04 : 1.0,
+            duration: const Duration(milliseconds: 250),
+            child: SizedBox(
+              height: itemH,
+              child: _buildProductThumb(images[1], height: itemH),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final bottomImage1 = images[1];
+    final bottomImage2 = images[2];
+    final topH = isWide ? 185.0 : 140.0;
+    final botH = isWide ? 120.0 : 85.0;
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        AnimatedScale(
+          scale: _isHovered ? 1.03 : 1.0,
+          duration: const Duration(milliseconds: 250),
+          child: SizedBox(
+            height: topH,
+            child: _buildProductThumb(topImage, height: topH),
+          ),
+        ),
+        SizedBox(height: isWide ? 14 : 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Expanded(
+              child: AnimatedScale(
+                scale: _isHovered ? 1.04 : 1.0,
+                duration: const Duration(milliseconds: 250),
+                child: SizedBox(
+                  height: botH,
+                  child: _buildProductThumb(bottomImage1, height: botH),
+                ),
+              ),
+            ),
+            SizedBox(width: isWide ? 16 : 10),
+            Expanded(
+              child: AnimatedScale(
+                scale: _isHovered ? 1.04 : 1.0,
+                duration: const Duration(milliseconds: 250),
+                child: SizedBox(
+                  height: botH,
+                  child: _buildProductThumb(bottomImage2, height: botH),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final images = widget.category.trioImages.isNotEmpty
         ? widget.category.trioImages
-        : [
-            widget.category.imageUrl,
-            widget.category.imageUrl,
-            widget.category.imageUrl,
-          ];
-
-    final topImage = images.isNotEmpty ? images[0] : widget.category.imageUrl;
-    final bottomImage1 = images.length > 1 ? images[1] : topImage;
-    final bottomImage2 = images.length > 2 ? images[2] : topImage;
+        : [widget.category.imageUrl];
 
     final isWide = widget.width >= 620;
 
@@ -256,71 +338,12 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
 
                                 const SizedBox(width: 20),
 
-                                // 6. الصور الثلاث للمنتج جهة اليمين (في RTL) تطفو بشفافية فوق الزجاج
+                                // 6. صور المنتج جهة اليمين (في RTL) تطفو بشفافية فوق الزجاج
                                 Expanded(
                                   flex: 6,
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      // الصورة العلوية الكبيرة
-                                      AnimatedScale(
-                                        scale: _isHovered ? 1.03 : 1.0,
-                                        duration: const Duration(
-                                          milliseconds: 250,
-                                        ),
-                                        child: SizedBox(
-                                          height: 185,
-                                          child: _buildProductThumb(
-                                            topImage,
-                                            height: 185,
-                                            fit: BoxFit.contain,
-                                          ),
-                                        ),
-                                      ),
-
-                                      const SizedBox(height: 14),
-
-                                      // الصورتان السفليتان جنبًا إلى جنب
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Expanded(
-                                            child: AnimatedScale(
-                                              scale: _isHovered ? 1.04 : 1.0,
-                                              duration: const Duration(
-                                                milliseconds: 250,
-                                              ),
-                                              child: SizedBox(
-                                                height: 120,
-                                                child: _buildProductThumb(
-                                                  bottomImage1,
-                                                  height: 120,
-                                                  fit: BoxFit.contain,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                          Expanded(
-                                            child: AnimatedScale(
-                                              scale: _isHovered ? 1.04 : 1.0,
-                                              duration: const Duration(
-                                                milliseconds: 250,
-                                              ),
-                                              child: SizedBox(
-                                                height: 120,
-                                                child: _buildProductThumb(
-                                                  bottomImage2,
-                                                  height: 120,
-                                                  fit: BoxFit.contain,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
+                                  child: _buildImagesShowcase(
+                                    images,
+                                    isWide: true,
                                   ),
                                 ),
                               ],
@@ -329,39 +352,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                           : Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                // Top image
-                                SizedBox(
-                                  height: 140,
-                                  child: _buildProductThumb(
-                                    topImage,
-                                    height: 140,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                // Bottom 2 images
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: SizedBox(
-                                        height: 85,
-                                        child: _buildProductThumb(
-                                          bottomImage1,
-                                          height: 85,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: SizedBox(
-                                        height: 85,
-                                        child: _buildProductThumb(
-                                          bottomImage2,
-                                          height: 85,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                _buildImagesShowcase(images, isWide: false),
                                 const SizedBox(height: 16),
                                 Text(
                                   widget.category.effectiveShowcaseTitle,
