@@ -9,11 +9,11 @@ class FactoryData {
       showcaseTitle: 'مجموعة المكيفات\nبالأحجام المختلفة',
       description:
           'أنظمة ومكيفات صحراوية وتبريد متطورة مصممة لمقاومة أقصى درجات الحرارة بكفاءة استهلاك مثالية.',
-      imageUrl: 'assets/images/ac_side.png',
+      imageUrl: 'assets/images/ac_top_v2.png',
       trioImages: [
-        'assets/images/ac_side.png',
-        'assets/images/ac_front.png',
-        'assets/images/ac_iso.png',
+        'assets/images/ac_top_v2.png',
+        'assets/images/ac_bl_v2.png',
+        'assets/images/ac_br_v2.png',
       ],
       iconCode: 'ac_unit',
       productCount: 8,
@@ -68,15 +68,15 @@ class FactoryData {
     ),
     CategoryModel(
       id: 'electrical_industries',
-      title: 'الصناعات الكهربائية',
-      showcaseTitle: 'مجموعة الصناعات\nواللوحات الكهربائية',
+      title: 'الطبلونات واللوحات الكهربائية',
+      showcaseTitle: 'مجموعة الطبلونات\nواللوحات الكهربائية',
       description:
-          'لوحات توزيع كهربائية رئيسية وفرعية وكبائن تحكم آلي مصنعة بأعلى درجات الأمان والسلامة.',
-      imageUrl: 'assets/images/panel_front.png',
+          'طبلونات توزيع كهربائية رئيسية وفرعية ولوحات تحكم آلي مصنعة بأعلى درجات الأمان والسلامة.',
+      imageUrl: 'assets/images/panel_top_v2.png',
       trioImages: [
-        'assets/images/panel_front.png',
-        'assets/images/ac_main.png',
-        'assets/images/panel_front.png',
+        'assets/images/panel_top_v2.png',
+        'assets/images/panel_bl_v2.png',
+        'assets/images/panel_br_v2.png',
       ],
       iconCode: 'bolt',
       productCount: 9,

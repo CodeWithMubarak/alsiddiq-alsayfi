@@ -96,16 +96,19 @@ class _InteractiveHeroLogoState extends State<InteractiveHeroLogo>
     super.dispose();
   }
 
-  void _onPointerHover(PointerEvent event, Size size) {
-    if (!widget.isDesktop) return;
+  void _updateTiltFromPosition(Offset localPosition, Size size) {
     final centerX = size.width / 2;
     final centerY = size.height / 2;
     setState(() {
-      _mousePos = event.localPosition;
+      _mousePos = localPosition;
       // 3D Perspective Parallax Tilt
-      _tiltX = ((event.localPosition.dy - centerY) / centerY).clamp(-1.0, 1.0) * -0.16;
-      _tiltY = ((event.localPosition.dx - centerX) / centerX).clamp(-1.0, 1.0) * 0.16;
+      _tiltX = ((localPosition.dy - centerY) / centerY).clamp(-1.0, 1.0) * -0.16;
+      _tiltY = ((localPosition.dx - centerX) / centerX).clamp(-1.0, 1.0) * 0.16;
     });
+  }
+
+  void _onPointerHover(PointerEvent event, Size size) {
+    _updateTiltFromPosition(event.localPosition, size);
   }
 
   void _onPointerEnter() {
@@ -151,6 +154,11 @@ class _InteractiveHeroLogoState extends State<InteractiveHeroLogo>
               onTapDown: (_) => _onTapDown(),
               onTapUp: (_) => _onTapUp(),
               onTapCancel: () => setState(() => _isPressed = false),
+              onPanStart: (_) => _onPointerEnter(),
+              onPanUpdate: (details) =>
+                  _updateTiltFromPosition(details.localPosition, size),
+              onPanEnd: (_) => _onPointerExit(),
+              onPanCancel: () => _onPointerExit(),
               child: SizedBox(
                 width: constraints.maxWidth,
                 height: totalHeight,
@@ -185,8 +193,8 @@ class _InteractiveHeroLogoState extends State<InteractiveHeroLogo>
                       },
                     ),
 
-                    // 2. AURA 2: MAGNETIC CURSOR SPOTLIGHT
-                    if (widget.isDesktop && _isHovered && _mousePos != Offset.zero)
+                    // 2. AURA 2: MAGNETIC CURSOR / TOUCH SPOTLIGHT
+                    if (_isHovered && _mousePos != Offset.zero)
                       Positioned(
                         left: _mousePos.dx - 140,
                         top: _mousePos.dy - 140,

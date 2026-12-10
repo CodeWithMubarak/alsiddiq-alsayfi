@@ -8,6 +8,7 @@ class GlassCategoryCard extends StatefulWidget {
   final VoidCallback onTap;
   final double width;
   final double height;
+  final bool isActive;
 
   const GlassCategoryCard({
     super.key,
@@ -15,6 +16,7 @@ class GlassCategoryCard extends StatefulWidget {
     required this.onTap,
     this.width = 780,
     this.height = 440,
+    this.isActive = false,
   });
 
   @override
@@ -24,7 +26,10 @@ class GlassCategoryCard extends StatefulWidget {
 class _GlassCategoryCardState extends State<GlassCategoryCard>
     with SingleTickerProviderStateMixin {
   bool _isHovered = false;
+  bool _isPressed = false;
   late AnimationController _shimmerController;
+
+  bool get _isEngaged => _isHovered || _isPressed || widget.isActive;
 
   @override
   void initState() {
@@ -33,6 +38,17 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
       vsync: this,
       duration: const Duration(milliseconds: 2400),
     );
+    if (widget.isActive) {
+      _shimmerController.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant GlassCategoryCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _shimmerController.forward(from: 0.0);
+    }
   }
 
   @override
@@ -45,7 +61,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
     setState(() => _isHovered = hovered);
     if (hovered) {
       _shimmerController.forward(from: 0.0);
-    } else {
+    } else if (!_isEngaged) {
       _shimmerController.stop();
     }
   }
@@ -89,7 +105,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
       final h = isWide ? 310.0 : 220.0;
       return Center(
         child: AnimatedScale(
-          scale: _isHovered ? 1.04 : 1.0,
+          scale: _isEngaged ? 1.04 : 1.0,
           duration: const Duration(milliseconds: 250),
           child: SizedBox(
             height: h,
@@ -105,7 +121,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           AnimatedScale(
-            scale: _isHovered ? 1.03 : 1.0,
+            scale: _isEngaged ? 1.03 : 1.0,
             duration: const Duration(milliseconds: 250),
             child: SizedBox(
               height: itemH,
@@ -114,7 +130,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
           ),
           SizedBox(height: isWide ? 14 : 10),
           AnimatedScale(
-            scale: _isHovered ? 1.04 : 1.0,
+            scale: _isEngaged ? 1.04 : 1.0,
             duration: const Duration(milliseconds: 250),
             child: SizedBox(
               height: itemH,
@@ -134,7 +150,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         AnimatedScale(
-          scale: _isHovered ? 1.03 : 1.0,
+          scale: _isEngaged ? 1.03 : 1.0,
           duration: const Duration(milliseconds: 250),
           child: SizedBox(
             height: topH,
@@ -143,11 +159,12 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
         ),
         SizedBox(height: isWide ? 14 : 10),
         Row(
+          textDirection: TextDirection.ltr,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Expanded(
               child: AnimatedScale(
-                scale: _isHovered ? 1.04 : 1.0,
+                scale: _isEngaged ? 1.04 : 1.0,
                 duration: const Duration(milliseconds: 250),
                 child: SizedBox(
                   height: botH,
@@ -158,7 +175,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
             SizedBox(width: isWide ? 16 : 10),
             Expanded(
               child: AnimatedScale(
-                scale: _isHovered ? 1.04 : 1.0,
+                scale: _isEngaged ? 1.04 : 1.0,
                 duration: const Duration(milliseconds: 250),
                 child: SizedBox(
                   height: botH,
@@ -186,33 +203,39 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
       onExit: (_) => _onHoverChanged(false),
       child: GestureDetector(
         onTap: widget.onTap,
+        onTapDown: (_) {
+          setState(() => _isPressed = true);
+          _shimmerController.forward(from: 0.0);
+        },
+        onTapUp: (_) => setState(() => _isPressed = false),
+        onTapCancel: () => setState(() => _isPressed = false),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 280),
           curve: Curves.easeOutCubic,
           width: widget.width,
           height: widget.height,
-          // 1. حركة البروز للأمام عند وضع المؤشر (Pop-out in 3D)
+          // 1. حركة البروز للأمام عند وضع المؤشر أو التمرير في الجوال (Pop-out in 3D)
           transform: Matrix4.identity()
             ..setEntry(3, 2, 0.001)
-            ..setTranslationRaw(0.0, _isHovered ? -12.0 : 0.0, 0.0),
+            ..setTranslationRaw(0.0, _isEngaged ? -12.0 : 0.0, 0.0),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(32),
             // 2. توهج وظل عميق ناعم يبرز البطاقة للأمام (Soft deep elevation shadow)
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF0F172A).withAlpha(_isHovered ? 45 : 26),
-                blurRadius: _isHovered ? 48 : 30,
-                spreadRadius: _isHovered ? 2 : 0,
-                offset: Offset(0, _isHovered ? 20 : 12),
+                color: const Color(0xFF0F172A).withAlpha(_isEngaged ? 45 : 26),
+                blurRadius: _isEngaged ? 48 : 30,
+                spreadRadius: _isEngaged ? 2 : 0,
+                offset: Offset(0, _isEngaged ? 20 : 12),
               ),
               BoxShadow(
-                color: Colors.black.withAlpha(_isHovered ? 18 : 8),
+                color: Colors.black.withAlpha(_isEngaged ? 18 : 8),
                 blurRadius: 16,
                 offset: const Offset(0, 4),
               ),
               // مسحة زمردية خفيفة تعكس هوية الصديق الصيفي
               BoxShadow(
-                color: AppColors.primaryGreen.withAlpha(_isHovered ? 30 : 10),
+                color: AppColors.primaryGreen.withAlpha(_isEngaged ? 30 : 10),
                 blurRadius: 36,
                 offset: const Offset(0, 6),
               ),
@@ -235,14 +258,14 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Colors.white.withAlpha(_isHovered ? 245 : 225),
-                          const Color(0xFFF3F5F8).withAlpha(_isHovered ? 230 : 210),
-                          const Color(0xFFE8EBF1).withAlpha(_isHovered ? 210 : 190),
-                          const Color(0xFFDFE3EA).withAlpha(_isHovered ? 190 : 170),
+                          Colors.white.withAlpha(_isEngaged ? 245 : 225),
+                          const Color(0xFFF3F5F8).withAlpha(_isEngaged ? 230 : 210),
+                          const Color(0xFFE8EBF1).withAlpha(_isEngaged ? 210 : 190),
+                          const Color(0xFFDFE3EA).withAlpha(_isEngaged ? 190 : 170),
                         ],
                       ),
                       border: Border.all(
-                        color: Colors.white.withAlpha(_isHovered ? 255 : 230),
+                        color: Colors.white.withAlpha(_isEngaged ? 255 : 230),
                         width: 2.0,
                       ),
                     ),
@@ -264,7 +287,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                           ],
                         ),
                         border: Border.all(
-                          color: Colors.white.withAlpha(_isHovered ? 230 : 180),
+                          color: Colors.white.withAlpha(_isEngaged ? 230 : 180),
                           width: 1.4,
                         ),
                       ),
@@ -303,7 +326,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                                         ),
                                         decoration: BoxDecoration(
                                           color: Colors.white.withAlpha(
-                                            _isHovered ? 255 : 210,
+                                            _isEngaged ? 255 : 210,
                                           ),
                                           borderRadius: BorderRadius.circular(
                                             10,
@@ -315,7 +338,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                                           boxShadow: [
                                             BoxShadow(
                                               color: const Color(0xFF0F172A).withAlpha(
-                                                _isHovered ? 30 : 15,
+                                                _isEngaged ? 30 : 15,
                                               ),
                                               blurRadius: 10,
                                               offset: const Offset(0, 3),
@@ -364,23 +387,28 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                                   ),
                                 ),
                                 const SizedBox(height: 14),
-                                Container(
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 20,
                                     vertical: 10,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withAlpha(220),
+                                    color: Colors.white.withAlpha(
+                                      _isEngaged ? 255 : 215,
+                                    ),
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
                                       color: Colors.white,
-                                      width: 1.2,
+                                      width: 1.4,
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFF0F172A).withAlpha(15),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
+                                        color: const Color(0xFF0F172A).withAlpha(
+                                          _isEngaged ? 30 : 15,
+                                        ),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 3),
                                       ),
                                     ],
                                   ),
@@ -398,11 +426,11 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                     ),
                   ),
 
-                  // 7. لمعة ضوئية زجاجية بيضاء متحركة فوق الزجاج عند تمرير المؤشر
+                  // 7. لمعة ضوئية زجاجية بيضاء متحركة فوق الزجاج عند تمرير المؤشر أو السحب
                   AnimatedBuilder(
                     animation: _shimmerController,
                     builder: (context, child) {
-                      if (!_isHovered && _shimmerController.value == 0) {
+                      if (!_isEngaged && _shimmerController.value == 0) {
                         return const SizedBox.shrink();
                       }
                       final shimmerPos =

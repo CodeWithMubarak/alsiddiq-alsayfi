@@ -24,6 +24,28 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final ScrollController _categoryScrollController = ScrollController();
+  int _activeScrollCardIndex = 0;
+  double _currentCardStride = 370.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _categoryScrollController.addListener(_onCategoryScroll);
+  }
+
+  void _onCategoryScroll() {
+    if (!_categoryScrollController.hasClients) return;
+    final total = CatalogService.instance.categories.length;
+    if (total == 0) return;
+
+    final offset = _categoryScrollController.offset;
+    final viewport = _categoryScrollController.position.viewportDimension;
+    final centerPos = offset + (viewport * 0.35);
+    final idx = (centerPos / _currentCardStride).floor().clamp(0, total - 1);
+    if (idx != _activeScrollCardIndex) {
+      setState(() => _activeScrollCardIndex = idx);
+    }
+  }
 
   void _scrollHorizontal(bool forward) {
     if (!_categoryScrollController.hasClients) return;
@@ -41,6 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _categoryScrollController.removeListener(_onCategoryScroll);
     _categoryScrollController.dispose();
     super.dispose();
   }
@@ -110,6 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
         : (isTablet ? 620.0 : 340.0);
     final double cardHeight = (isDesktop || isTablet) ? 440.0 : 490.0;
     final double listHeight = (isDesktop || isTablet) ? 480.0 : 530.0;
+    _currentCardStride = cardWidth + 30.0;
 
     return Container(
       width: double.infinity,
@@ -251,6 +275,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         category: cat,
                         width: cardWidth,
                         height: cardHeight,
+                        isActive: !isDesktop && index == _activeScrollCardIndex,
                         onTap: () =>
                             widget.onNavigate('/category/${cat.id}'),
                       ),
