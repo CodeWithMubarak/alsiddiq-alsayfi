@@ -62,26 +62,28 @@ class CustomFooter extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 14),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    AppStrings.appTitle,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.bold,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      AppStrings.appTitle,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    AppStrings.appSlogan,
-                                    style: const TextStyle(
-                                      color: AppColors.primaryGreenLight,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
+                                    Text(
+                                      AppStrings.appSlogan,
+                                      style: const TextStyle(
+                                        color: AppColors.primaryGreenLight,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ],
                           ),

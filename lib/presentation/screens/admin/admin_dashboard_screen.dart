@@ -98,7 +98,81 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
 
   // --- 1. Top Header ---
   Widget _buildHeader(BuildContext context, bool isDesktop) {
+    final titleSection = Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.primaryGreen.withAlpha(25),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.admin_panel_settings_rounded,
+            color: AppColors.primaryGreen,
+            size: 30,
+          ),
+        ),
+        const SizedBox(width: 16),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'لوحة تحكم المدير',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              SizedBox(height: 4),
+              Text(
+                'إدارة الأقسام والمنتجات الأساسية والفرعية - الصديق الصيفي',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final actionButtons = Wrap(
+      spacing: 12,
+      runSpacing: 10,
+      children: [
+        OutlinedButton.icon(
+          onPressed: () => _confirmResetDefaults(context),
+          icon: const Icon(Icons.refresh_rounded, size: 16),
+          label: const Text('استعادة الافتراضي'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF64748B),
+            side: const BorderSide(color: Color(0xFFCBD5E1)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          ),
+        ),
+        ElevatedButton.icon(
+          onPressed: () => widget.onNavigate('/'),
+          icon: const Icon(Icons.storefront_rounded, size: 18),
+          label: Text(
+            widget.isStandalone ? 'معاينة الموقع الرسمي' : 'العودة للمتجر',
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primaryGreen,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
+      ],
+    );
+
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -112,86 +186,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           ),
         ],
       ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 16,
-        runSpacing: 16,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryGreen.withAlpha(25),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.admin_panel_settings_rounded,
-                  color: AppColors.primaryGreen,
-                  size: 30,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    Text(
-                      'لوحة تحكم المدير',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      'إدارة الأقسام والمنتجات الأساسية والفرعية - الصديق الصيفي',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => _confirmResetDefaults(context),
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text('استعادة الافتراضي'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF64748B),
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                ),
-              ),
-              ElevatedButton.icon(
-                onPressed: () => widget.onNavigate('/'),
-                icon: const Icon(Icons.storefront_rounded, size: 18),
-                label: Text(
-                  widget.isStandalone ? 'معاينة الموقع الرسمي' : 'العودة للمتجر',
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryGreen,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      child: isDesktop
+          ? Row(
+              children: [
+                Expanded(child: titleSection),
+                const SizedBox(width: 16),
+                actionButtons,
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                titleSection,
+                const SizedBox(height: 16),
+                actionButtons,
+              ],
+            ),
     );
   }
 
@@ -201,37 +211,49 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     final products = _catalog.products;
     final featuredCount = products.where((p) => p.isFeatured).length;
 
-    return Row(
+    final cards = [
+      _buildStatCard(
+        title: 'إجمالي الأقسام الرئيسية',
+        value: '${categories.length}',
+        icon: Icons.category_rounded,
+        color: const Color(0xFF059669),
+        bgAlpha: 20,
+      ),
+      _buildStatCard(
+        title: 'إجمالي المنتجات',
+        value: '${products.length}',
+        icon: Icons.inventory_2_rounded,
+        color: const Color(0xFF2563EB),
+        bgAlpha: 20,
+      ),
+      _buildStatCard(
+        title: 'المنتجات المميزة',
+        value: '$featuredCount',
+        icon: Icons.star_rounded,
+        color: const Color(0xFFD97706),
+        bgAlpha: 20,
+      ),
+    ];
+
+    if (isDesktop) {
+      return Row(
+        children: [
+          Expanded(child: cards[0]),
+          const SizedBox(width: 16),
+          Expanded(child: cards[1]),
+          const SizedBox(width: 16),
+          Expanded(child: cards[2]),
+        ],
+      );
+    }
+
+    return Column(
       children: [
-        Expanded(
-          child: _buildStatCard(
-            title: 'إجمالي الأقسام الرئيسية',
-            value: '${categories.length}',
-            icon: Icons.category_rounded,
-            color: const Color(0xFF059669),
-            bgAlpha: 20,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _buildStatCard(
-            title: 'إجمالي المنتجات',
-            value: '${products.length}',
-            icon: Icons.inventory_2_rounded,
-            color: const Color(0xFF2563EB),
-            bgAlpha: 20,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _buildStatCard(
-            title: 'المنتجات المميزة',
-            value: '$featuredCount',
-            icon: Icons.star_rounded,
-            color: const Color(0xFFD97706),
-            bgAlpha: 20,
-          ),
-        ),
+        cards[0],
+        const SizedBox(height: 12),
+        cards[1],
+        const SizedBox(height: 12),
+        cards[2],
       ],
     );
   }
@@ -244,6 +266,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     required int bgAlpha,
   }) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -268,27 +291,29 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             child: Icon(icon, color: color, size: 26),
           ),
           const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF64748B),
-                  fontWeight: FontWeight.w600,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF64748B),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  color: color,
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                    color: color,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -329,9 +354,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     final categories = _catalog.categories;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 12,
           children: [
             Text(
               'قائمة الأقسام الرئيسية (${categories.length})',
@@ -401,7 +430,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               cat.title,
@@ -411,8 +443,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                                 color: Color(0xFF0F172A),
                               ),
                             ),
-                            if (cat.badge.isNotEmpty) ...[
-                              const SizedBox(width: 8),
+                            if (cat.badge.isNotEmpty)
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
@@ -431,7 +462,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                                   ),
                                 ),
                               ),
-                            ],
                           ],
                         ),
                         const SizedBox(height: 4),
@@ -506,79 +536,87 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
 
     final categories = _catalog.categories;
 
-    return Column(
-      children: [
-        // Controls bar: Search, Filter, Add Button
-        Row(
-          children: [
-            // Search Input
-            Expanded(
-              flex: 4,
-              child: TextField(
-                decoration: InputDecoration(
-                  hintText: 'البحث عن منتج بالاسم أو الكود...',
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                  filled: true,
-                  fillColor: Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: AppColors.borderLight),
-                  ),
-                ),
-                onChanged: (val) => setState(() => _searchQuery = val),
-              ),
-            ),
-            const SizedBox(width: 12),
-
-            // Category Filter Dropdown
-            Expanded(
-              flex: 3,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.borderLight),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    isExpanded: true,
-                    value: _selectedCategoryFilter,
-                    hint: const Text('جميع الأقسام'),
-                    items: [
-                      const DropdownMenuItem(
-                        value: null,
-                        child: Text('جميع الأقسام'),
-                      ),
-                      ...categories.map((c) => DropdownMenuItem(
-                            value: c.id,
-                            child: Text(c.title),
-                          )),
-                    ],
-                    onChanged: (val) => setState(() => _selectedCategoryFilter = val),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-
-            // Add Product Button
-            ElevatedButton.icon(
-              onPressed: () => _openProductDialog(context),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('إضافة منتج جديد'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGreen,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-          ],
+    final searchField = TextField(
+      decoration: InputDecoration(
+        hintText: 'البحث عن منتج بالاسم أو الكود...',
+        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.borderLight),
         ),
+      ),
+      onChanged: (val) => setState(() => _searchQuery = val),
+    );
+
+    final filterDropdown = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.borderLight),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          isExpanded: true,
+          value: _selectedCategoryFilter,
+          hint: const Text('جميع الأقسام'),
+          items: [
+            const DropdownMenuItem(
+              value: null,
+              child: Text('جميع الأقسام'),
+            ),
+            ...categories.map((c) => DropdownMenuItem(
+                  value: c.id,
+                  child: Text(c.title),
+                )),
+          ],
+          onChanged: (val) => setState(() => _selectedCategoryFilter = val),
+        ),
+      ),
+    );
+
+    final addProductBtn = ElevatedButton.icon(
+      onPressed: () => _openProductDialog(context),
+      icon: const Icon(Icons.add_rounded, size: 18),
+      label: const Text('إضافة منتج جديد'),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primaryGreen,
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Controls bar: Responsive for Desktop & Mobile
+        if (isDesktop)
+          Row(
+            children: [
+              Expanded(flex: 4, child: searchField),
+              const SizedBox(width: 12),
+              Expanded(flex: 3, child: filterDropdown),
+              const SizedBox(width: 12),
+              addProductBtn,
+            ],
+          )
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              searchField,
+              const SizedBox(height: 10),
+              filterDropdown,
+              const SizedBox(height: 10),
+              addProductBtn,
+            ],
+          ),
 
         const SizedBox(height: 20),
 
@@ -637,7 +675,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               prod.name,
@@ -647,8 +688,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                                 color: Color(0xFF0F172A),
                               ),
                             ),
-                            if (prod.badge.isNotEmpty) ...[
-                              const SizedBox(width: 8),
+                            if (prod.badge.isNotEmpty)
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
@@ -667,11 +707,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                                   ),
                                 ),
                               ),
-                            ],
-                            if (prod.isFeatured) ...[
-                              const SizedBox(width: 6),
-                              const Icon(Icons.star_rounded, size: 16, color: Color(0xFFD97706)),
-                            ],
+                            if (prod.isFeatured)
+                              const Icon(Icons.star_rounded,
+                                  size: 16, color: Color(0xFFD97706)),
                           ],
                         ),
                         const SizedBox(height: 4),

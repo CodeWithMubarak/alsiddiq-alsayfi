@@ -24,8 +24,9 @@ void main() async {
 class AlsiddiqAdminApp extends StatelessWidget {
   const AlsiddiqAdminApp({super.key});
 
-  Future<void> _openOfficialStore(String _) async {
-    final uri = Uri.parse('https://alsadeeq-alsayfi.web.app');
+  Future<void> _openOfficialStore(String route) async {
+    final normalized = (route.isEmpty || route == '/') ? '' : '/#$route';
+    final uri = Uri.parse('https://alsadeeq-alsayfi.web.app$normalized');
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
