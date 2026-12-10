@@ -9,9 +9,9 @@ class FactoryData {
       showcaseTitle: 'مجموعة المكيفات\nبالأحجام المختلفة',
       description:
           'أنظمة ومكيفات صحراوية وتبريد متطورة مصممة لمقاومة أقصى درجات الحرارة بكفاءة استهلاك مثالية.',
-      imageUrl: 'assets/images/ac_exact_full_v3.png',
+      imageUrl: 'assets/images/ac_exact_clean_v4.png',
       trioImages: [
-        'assets/images/ac_exact_full_v3.png',
+        'assets/images/ac_exact_clean_v4.png',
       ],
       iconCode: 'ac_unit',
       productCount: 8,
