@@ -6,8 +6,10 @@
 ---
 
 ## 🌐 الرابط المباشر للمعاينة الحية (Live Demo)
-يمكن للعميل والجميع مشاهدة الموقع مباشرة بكافة التحديثات عبر الرابط الموحد:  
-👉 **[https://alsadeeq-alsayfi.web.app](https://alsadeeq-alsayfi.web.app)**
+- **الموقع الرسمي للعملاء:**  
+  👉 **[https://alsadeeq-alsayfi.web.app](https://alsadeeq-alsayfi.web.app)**
+- **موقع لوحة الإدارة المستقل (خاص بالمدير فقط):**  
+  👉 **[https://alsadeeq-alsayfi-admin.web.app](https://alsadeeq-alsayfi-admin.web.app)**
 
 ---
 
@@ -22,11 +24,10 @@
    - تأثير الطفو الديناميكي (Floating Levitation) ولمعة ضوء ذكية (Light Sheen Sweep).
    - دقة بصرية متكاملة للشعار: الترس الأسود، النخلة الخضراء، الجذع العسلي المائل للأصفر، وعبارة "رمز التميز في زمن التعدد".
 
-3. **لوحة تحكم كاملة للإدارة (Admin Dashboard):**
-   - متاحة عبر المسار: `/#/admin` (وعبر القائمة الجانبية وتذييل الصفحة).
-   - إضافة وحذف وتعديل الأقسام الرئيسية والفرعية.
-   - إضافة وتعديل وحذف المنتجات ورفع مواصفاتها وتفاصيلها.
-   - حفظ فوري للبيانات وإحصائيات مباشرة لعدد الأقسام والمنتجات.
+3. **موقع إدارة مستقل تماماً (Standalone Admin Portal):**
+   - منفصل تماماً عن الموقع الرسمي على رابط خاص: `https://alsadeeq-alsayfi-admin.web.app`.
+   - إضافة وحذف وتعديل الأقسام والمنتجات وتفاصيلها.
+   - مزامنة حية وفورية عبر Cloud Firestore ليظهر أي تعديل فوراً للعملاء.
 
 4. **بنية تحتية سريعة ومحمية (Firebase Hosting):**
    - استضافة سحابية فائقة السرعة مع CDN عالمي وشهادة أمان SSL/HTTPS مجانية.
@@ -48,8 +49,13 @@ flutter run -d chrome
 ### 2. بناء ونشر أي تعديل جديد للعميل:
 عند قيامك بأي تعديل وترغب في أن يراه العميل فوراً على الرابط المباشر:
 ```bash
-# بناء نسخة الويب
-flutter build web --no-tree-shake-icons
+# بناء موقع الإدارة المستقل
+flutter build web -t lib/main_admin.dart --no-tree-shake-icons
+rm -rf build/admin && cp -r build/web build/admin
+
+# بناء الموقع الرسمي للعملاء
+flutter build web -t lib/main.dart --no-tree-shake-icons
+cp -r build/web/assets build/admin/assets
 
 # الرفع المباشر إلى Firebase Hosting
 firebase deploy --only hosting
