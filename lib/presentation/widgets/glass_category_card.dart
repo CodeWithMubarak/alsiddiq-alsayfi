@@ -98,11 +98,15 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
     );
   }
 
-  Widget _buildImagesShowcase(List<String> images, {required bool isWide}) {
+  Widget _buildImagesShowcase(
+    List<String> images, {
+    required double availHeight,
+    required bool isWide,
+  }) {
     final topImage = images.isNotEmpty ? images[0] : widget.category.imageUrl;
 
     if (images.length == 1) {
-      final h = isWide ? 355.0 : 265.0;
+      final h = (availHeight * 0.96).clamp(110.0, 360.0);
       return Center(
         child: AnimatedScale(
           scale: _isEngaged ? 1.04 : 1.0,
@@ -117,7 +121,8 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
     }
 
     if (images.length == 2) {
-      final itemH = isWide ? 158.0 : 112.0;
+      final gap = (availHeight * 0.04).clamp(6.0, 14.0);
+      final itemH = ((availHeight - gap) * 0.48).clamp(65.0, 165.0);
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -129,7 +134,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
               child: _buildProductThumb(topImage, height: itemH),
             ),
           ),
-          SizedBox(height: isWide ? 14 : 10),
+          SizedBox(height: gap),
           AnimatedScale(
             scale: _isEngaged ? 1.04 : 1.0,
             duration: const Duration(milliseconds: 250),
@@ -144,8 +149,9 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
 
     final bottomImage1 = images[1];
     final bottomImage2 = images[2];
-    final topH = isWide ? 185.0 : 140.0;
-    final botH = isWide ? 120.0 : 85.0;
+    final gap = (availHeight * 0.04).clamp(6.0, 14.0);
+    final topH = ((availHeight - gap) * 0.56).clamp(75.0, 190.0);
+    final botH = ((availHeight - gap) * 0.39).clamp(55.0, 130.0);
 
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -158,7 +164,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
             child: _buildProductThumb(topImage, height: topH),
           ),
         ),
-        SizedBox(height: isWide ? 14 : 10),
+        SizedBox(height: gap),
         Row(
           textDirection: TextDirection.ltr,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -173,7 +179,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                 ),
               ),
             ),
-            SizedBox(width: isWide ? 16 : 10),
+            SizedBox(width: isWide ? 14 : 10),
             Expanded(
               child: AnimatedScale(
                 scale: _isEngaged ? 1.04 : 1.0,
@@ -196,7 +202,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
         ? widget.category.trioImages
         : [widget.category.imageUrl];
 
-    final isWide = widget.width >= 620;
+    final isWide = widget.width >= 430;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -273,8 +279,8 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                     child: Container(
                       // 4. الإطار الزجاجي الداخلي (Inner Glass Inset Bezel)
                       padding: EdgeInsets.symmetric(
-                        horizontal: isWide ? 32 : 20,
-                        vertical: isWide ? 24 : 16,
+                        horizontal: isWide ? (widget.width >= 620 ? 32 : 18) : 16,
+                        vertical: isWide ? (widget.height >= 360 ? 24 : 14) : 14,
                       ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(22),
@@ -292,8 +298,18 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                           width: 1.4,
                         ),
                       ),
-                      child: isWide
-                          ? Row(
+                      child: LayoutBuilder(
+                        builder: (context, innerConstraints) {
+                          final innerH = innerConstraints.maxHeight;
+                          final innerW = innerConstraints.maxWidth;
+                          final isSideBySide = innerW >= 400;
+
+                          if (isSideBySide) {
+                            final titleSize =
+                                (innerH * 0.068).clamp(16.0, 27.0);
+                            final gapBetween =
+                                (innerH * 0.075).clamp(12.0, 32.0);
+                            return Row(
                               children: [
                                 // 5. الوصف الكلامي وزر العرض جهة اليسار (في RTL)
                                 Expanded(
@@ -303,42 +319,39 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                                         CrossAxisAlignment.start,
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      // العنوان الكبير المطابق للمثال بخط داكن فخم
                                       Text(
                                         widget.category.effectiveShowcaseTitle,
-                                        style: const TextStyle(
-                                          color: Color(0xFF1E293B),
-                                          fontSize: 27,
+                                        style: TextStyle(
+                                          color: const Color(0xFF1E293B),
+                                          fontSize: titleSize,
                                           fontWeight: FontWeight.w900,
-                                          height: 1.35,
+                                          height: 1.3,
                                           letterSpacing: -0.3,
                                         ),
                                       ),
-                                      const SizedBox(height: 32),
-
-                                      // زر زجاجي بلوري أنيق: "انقر لعرض المزيد"
+                                      SizedBox(height: gapBetween),
                                       AnimatedContainer(
                                         duration: const Duration(
                                           milliseconds: 200,
                                         ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 26,
-                                          vertical: 13,
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: innerH >= 320 ? 26 : 18,
+                                          vertical: innerH >= 320 ? 13 : 9,
                                         ),
                                         decoration: BoxDecoration(
                                           color: Colors.white.withAlpha(
                                             _isEngaged ? 255 : 210,
                                           ),
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
                                           border: Border.all(
                                             color: Colors.white,
                                             width: 1.5,
                                           ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: const Color(0xFF0F172A).withAlpha(
+                                              color: const Color(0xFF0F172A)
+                                                  .withAlpha(
                                                 _isEngaged ? 30 : 15,
                                               ),
                                               blurRadius: 10,
@@ -346,11 +359,12 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                                             ),
                                           ],
                                         ),
-                                        child: const Text(
+                                        child: Text(
                                           'انقر لعرض المزيد',
                                           style: TextStyle(
-                                            color: Color(0xFF1E293B),
-                                            fontSize: 15,
+                                            color: const Color(0xFF1E293B),
+                                            fontSize:
+                                                innerH >= 320 ? 15.0 : 13.0,
                                             fontWeight: FontWeight.bold,
                                             letterSpacing: -0.2,
                                           ),
@@ -360,70 +374,86 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                                   ),
                                 ),
 
-                                const SizedBox(width: 20),
+                                SizedBox(width: innerW >= 540 ? 20 : 12),
 
-                                // 6. صور المنتج جهة اليمين (في RTL) تطفو بشفافية فوق الزجاج
+                                // 6. صور المنتج جهة اليمين (في RTL) تطفو بشفافية فوق الزجاج وتتناغم مع العرض والطول
                                 Expanded(
                                   flex: 6,
                                   child: _buildImagesShowcase(
                                     images,
+                                    availHeight: innerH,
                                     isWide: true,
                                   ),
                                 ),
                               ],
-                            )
-                          // Mobile Layout
-                          : Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                _buildImagesShowcase(images, isWide: false),
-                                const SizedBox(height: 16),
-                                Text(
-                                  widget.category.effectiveShowcaseTitle,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
+                            );
+                          }
+
+                          // Portrait Mobile Layout (proportional height for images!)
+                          return Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: LayoutBuilder(
+                                  builder: (ctx, imgBox) {
+                                    return _buildImagesShowcase(
+                                      images,
+                                      availHeight: imgBox.maxHeight,
+                                      isWide: false,
+                                    );
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                widget.category.effectiveShowcaseTitle,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Color(0xFF1E293B),
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  height: 1.3,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withAlpha(
+                                    _isEngaged ? 255 : 215,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 1.4,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF0F172A).withAlpha(
+                                        _isEngaged ? 30 : 15,
+                                      ),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: const Text(
+                                  'انقر لعرض المزيد',
+                                  style: TextStyle(
                                     color: Color(0xFF1E293B),
-                                    fontSize: 18,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                const SizedBox(height: 14),
-                                AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 10,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withAlpha(
-                                      _isEngaged ? 255 : 215,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: Colors.white,
-                                      width: 1.4,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFF0F172A).withAlpha(
-                                          _isEngaged ? 30 : 15,
-                                        ),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ],
-                                  ),
-                                  child: const Text(
-                                    'انقر لعرض المزيد',
-                                    style: TextStyle(
-                                      color: Color(0xFF1E293B),
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
                     ),
                   ),
 

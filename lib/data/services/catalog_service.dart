@@ -12,8 +12,8 @@ class CatalogService extends ChangeNotifier {
 
   CatalogService._internal();
 
-  static const String _categoriesKey = 'alsadeeq_categories_v5';
-  static const String _productsKey = 'alsadeeq_products_v1';
+  static const String _categoriesKey = 'alsadeeq_categories_v6';
+  static const String _productsKey = 'alsadeeq_products_v2';
 
   List<CategoryModel> _categories = [];
   List<ProductModel> _products = [];

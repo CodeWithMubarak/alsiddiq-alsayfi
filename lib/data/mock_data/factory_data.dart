@@ -20,9 +20,9 @@ class FactoryData {
     CategoryModel(
       id: 'large_air_conditioners',
       title: 'المكيفات الكبيرة',
-      showcaseTitle: 'مجموعة المكيفات\nالكبيرة والصناعية',
+      showcaseTitle: 'مجموعة المكيفات\nالكبيرة',
       description:
-          'وحدات تكييف صناعية ضخمة للمصانع، المستودعات، الصالات والمشاريع التجارية الكبرى بقوة دفع هائلة.',
+          'وحدات تكييف كبيرة للمصانع، المستودعات، الصالات والمشاريع التجارية الكبرى بقوة دفع هائلة.',
       imageUrl: 'assets/images/large_ac_1_v2.png',
       trioImages: [
         'assets/images/large_ac_1_v2.png',
@@ -50,10 +50,10 @@ class FactoryData {
     ),
     CategoryModel(
       id: 'boxes',
-      title: 'الصناديق',
-      showcaseTitle: 'مجموعة الصناديق\nوالكبائن المعدنية',
+      title: 'صناديق العدادات',
+      showcaseTitle: 'مجموعة صناديق العدادات\nبالانواع المختلفة',
       description:
-          'صناديق معدنية مجلفنة، كبائن حماية متينة، وصناديق عدادات مقاومة للعوامل الجوية الصعبة.',
+          'صناديق عدادات كهربائية ومجلفنة وكبائن حماية متينة مقاومة للعوامل الجوية الصعبة.',
       imageUrl: 'assets/images/box_top_v2.png',
       trioImages: [
         'assets/images/box_top_v2.png',
@@ -79,6 +79,20 @@ class FactoryData {
       iconCode: 'bolt',
       productCount: 9,
       badge: 'مطابقة لمواصفات ساسو SASO',
+    ),
+    CategoryModel(
+      id: 'cable_trays',
+      title: 'حوامل الكيبلات (كيبل تري)',
+      showcaseTitle: 'مجموعة حوامل الكيبلات\n(كيبل تري)',
+      description:
+          'حوامل كابلات مثقبة، تقاطعات رباعية، وصلات وزوايا تثبيت مجلفنة ومطلية بودرة إلكتروستاتيك لجميع المشاريع.',
+      imageUrl: 'assets/images/cable_tray_full_v1.png',
+      trioImages: [
+        'assets/images/cable_tray_full_v1.png',
+      ],
+      iconCode: 'cable',
+      productCount: 6,
+      badge: 'مجلفن ومطلي بودرة',
     ),
   ];
 
@@ -286,6 +300,44 @@ class FactoryData {
         'زمن التحويل': 'أقل من 3 ثوانٍ',
         'وحدة التحكم': 'وحدة رقمية ذكية قابلة للبرمجة',
         'الحمايات': 'Overload, Short Circuit, Phase Failure',
+      },
+      isFeatured: false,
+    ),
+
+    // 6. حوامل الكيبلات (كيبل تري)
+    ProductModel(
+      id: 'ct_01',
+      categoryId: 'cable_trays',
+      name: 'حامل كيبلات مجلفن مثقب (Perforated Cable Tray)',
+      code: 'ASD-CT-300',
+      shortDescription:
+          'حامل كابلات مثقب للتهوية وتمرير الكابلات بأطوال ومقاسات متعددة.',
+      detailedDescription:
+          'مصنع من الصاج المجلفن عالي السماكة على البارد أو الحار لضمان أقصى تحمل للأوزان الثقيلة وسهولة التهوية وتصريف الحرارة في تمديدات المشاريع.',
+      imageUrl: 'assets/images/cable_tray_full_v1.png',
+      specifications: {
+        'العرض المتوفر': '100 إلى 600 ملم',
+        'السماكة': '1.2 / 1.5 / 2.0 ملم',
+        'المادة': 'حديد مجلفن GI / HDG',
+        'الطول القياسي': '3 أمتار',
+      },
+      isFeatured: true,
+      badge: 'مواصفات المشاريع',
+    ),
+    ProductModel(
+      id: 'ct_02',
+      categoryId: 'cable_trays',
+      name: 'تقاطعات وإكسسوارات كيبل تري مطلية بودرة',
+      code: 'ASD-CT-ACC',
+      shortDescription:
+          'تقاطعات رباعية، كيعان، وصلات ربط وزوايا تثبيت بألوان متعددة.',
+      detailedDescription:
+          'تشكيلة متكاملة من تقاطعات الكيبل تري (Cross / Tee / Elbow) والوصلات والبراكتات المطلية ببودرة إلكتروستاتيك مقاومة للتآكل والصدأ.',
+      imageUrl: 'assets/images/cable_tray_full_v1.png',
+      specifications: {
+        'الأنواع': 'تقاطع رباعي / حرف T / زاوية 90° / وصلات ربط',
+        'التشطيب': 'مجلفن أو دهان بودرة إلكتروستاتيك',
+        'الاعتماد': 'مطابق للمواصفات الهندسية السعودية',
       },
       isFeatured: false,
     ),

@@ -123,17 +123,33 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // 2. Horizontal Categories Section (عرض زجاجي رمادي مائل للأبيض مع تفاعل وبروز)
+  // 2. Horizontal Categories Section (عرض زجاجي رمادي مائل للأبيض مع تفاعل وبروز وتجاوب كامل مع تدوير الجوال)
   Widget _buildHorizontalCategoriesSection(
       BuildContext context, bool isDesktop, bool isTablet) {
     final categories = CatalogService.instance.categories;
+    final screenSize = MediaQuery.sizeOf(context);
+    final bool isShortLandscape =
+        screenSize.width > screenSize.height && screenSize.height < 540;
 
-    final double cardWidth = isDesktop
-        ? 780.0
-        : (isTablet ? 620.0 : 340.0);
-    final double cardHeight = (isDesktop || isTablet) ? 440.0 : 490.0;
-    final double listHeight = (isDesktop || isTablet) ? 480.0 : 530.0;
-    _currentCardStride = cardWidth + 30.0;
+    final double cardWidth = isShortLandscape
+        ? (screenSize.width - 48.0).clamp(420.0, 620.0)
+        : (isDesktop
+            ? 780.0
+            : (isTablet
+                ? (screenSize.width * 0.80).clamp(520.0, 660.0)
+                : (screenSize.width - 40.0).clamp(290.0, 390.0)));
+
+    final double cardHeight = isShortLandscape
+        ? (screenSize.height * 0.78).clamp(270.0, 350.0)
+        : (isDesktop
+            ? 440.0
+            : (isTablet
+                ? (screenSize.height * 0.56).clamp(360.0, 440.0)
+                : (screenSize.height * 0.60).clamp(390.0, 490.0)));
+
+    final double listHeight = cardHeight + 38.0;
+    final double cardSpacing = (isDesktop && !isShortLandscape) ? 30.0 : 20.0;
+    _currentCardStride = cardWidth + cardSpacing;
 
     return Container(
       width: double.infinity,
@@ -149,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       padding: EdgeInsets.symmetric(
         horizontal: isDesktop ? 48.0 : 16.0,
-        vertical: 48.0,
+        vertical: isShortLandscape ? 26.0 : 48.0,
       ),
       child: Center(
         child: ConstrainedBox(
@@ -270,12 +286,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   itemBuilder: (context, index) {
                     final cat = categories[index];
                     return Padding(
-                      padding: const EdgeInsets.only(left: 30.0),
+                      padding: EdgeInsets.only(left: cardSpacing),
                       child: GlassCategoryCard(
                         category: cat,
                         width: cardWidth,
                         height: cardHeight,
-                        isActive: !isDesktop && index == _activeScrollCardIndex,
+                        isActive: (!isDesktop || isShortLandscape) &&
+                            index == _activeScrollCardIndex,
                         onTap: () =>
                             widget.onNavigate('/category/${cat.id}'),
                       ),

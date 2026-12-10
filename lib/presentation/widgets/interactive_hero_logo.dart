@@ -137,7 +137,12 @@ class _InteractiveHeroLogoState extends State<InteractiveHeroLogo>
 
   @override
   Widget build(BuildContext context) {
-    final double logoHeight = widget.isDesktop ? 320 : 220;
+    final screenSize = MediaQuery.sizeOf(context);
+    final isShortLandscape =
+        screenSize.width > screenSize.height && screenSize.height < 540;
+    final double logoHeight = isShortLandscape
+        ? (screenSize.height * 0.50).clamp(150.0, 220.0)
+        : (widget.isDesktop ? 320.0 : 220.0);
     final double totalHeight = logoHeight + (widget.isDesktop ? 60 : 40);
 
     return Center(
