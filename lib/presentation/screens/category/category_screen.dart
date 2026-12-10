@@ -95,7 +95,10 @@ class CategoryScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Breadcrumbs & Back Button
-                    Row(
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      runSpacing: 4,
                       children: [
                         TextButton.icon(
                           onPressed: () => onNavigate('/'),
@@ -196,25 +199,31 @@ class CategoryScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'منتجات القسم (${products.length})',
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textBlack,
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 6,
+                        children: [
+                          Text(
+                            'منتجات القسم (${products.length})',
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textBlack,
+                            ),
                           ),
-                        ),
-                        Text(
-                          'عرض جميع منتجات ${category.title}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textMuted,
+                          Text(
+                            'عرض جميع منتجات ${category.title}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textMuted,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 24),
 
@@ -236,7 +245,8 @@ class CategoryScreen extends StatelessWidget {
                             crossAxisCount: crossAxisCount,
                             crossAxisSpacing: 24,
                             mainAxisSpacing: 24,
-                            childAspectRatio: 0.72,
+                            childAspectRatio:
+                                constraints.maxWidth < 680 ? 0.68 : 0.70,
                           ),
                           itemCount: products.length,
                           itemBuilder: (context, index) {
@@ -276,181 +286,200 @@ class CategoryScreen extends StatelessWidget {
   }
 
   Widget _buildProductCard(BuildContext context, ProductModel product) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(8),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Image with Code badge
-          Expanded(
-            flex: 5,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ProductImageView(
-                  imageUrl: product.imageUrl,
-                  fit: BoxFit.cover,
-                  placeholder: Container(
-                    color: AppColors.backgroundSoft,
-                    child: const Icon(
-                      Icons.precision_manufacturing_rounded,
-                      size: 48,
-                      color: AppColors.primaryGreen,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.textBlack.withAlpha(200),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      product.code,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                ),
-                if (product.badge.isNotEmpty)
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryGreen,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        product.badge,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+      child: InkWell(
+        onTap: () => onNavigate('/product/${product.id}'),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.borderLight),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withAlpha(8),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-
-          // Details Section
-          Expanded(
-            flex: 6,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Image with Code badge
+              Expanded(
+                flex: 5,
+                child: Container(
+                  color: const Color(0xFFF6FAF7),
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      Text(
-                        product.name,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textBlack,
+                      Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: ProductImageView(
+                          imageUrl: product.imageUrl,
+                          fit: BoxFit.contain,
+                          placeholder: Container(
+                            color: AppColors.backgroundSoft,
+                            child: const Icon(
+                              Icons.precision_manufacturing_rounded,
+                              size: 48,
+                              color: AppColors.primaryGreen,
+                            ),
+                          ),
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        product.shortDescription,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.textMuted,
-                          height: 1.4,
+                      Positioned(
+                        top: 10,
+                        right: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.textBlack.withAlpha(200),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            product.code,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 10),
-
-                      // Specs highlight (first 2 specs)
-                      ...product.specifications.entries.take(2).map(
-                            (entry) => Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.check_circle_outline_rounded,
-                                    size: 14,
-                                    color: AppColors.primaryGreen,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      '${entry.key}: ${entry.value}',
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        color: AppColors.textDark,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
+                      if (product.badge.isNotEmpty)
+                        Positioned(
+                          top: 10,
+                          left: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryGreen,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              product.badge,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),
+                        ),
                     ],
                   ),
+                ),
+              ),
 
-                  // Action Button
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () =>
-                          onNavigate('/product/${product.id}'),
-                      icon: const Icon(Icons.info_outline_rounded, size: 16),
-                      label: const Text(
-                        AppStrings.viewProductDetails,
-                        style: TextStyle(fontSize: 13),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryGreenSurface,
-                        foregroundColor: AppColors.primaryGreen,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: const BorderSide(
-                          color: AppColors.primaryGreen,
-                          width: 1,
+              // Details Section
+              Expanded(
+                flex: 6,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: SingleChildScrollView(
+                          physics: const NeverScrollableScrollPhysics(),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                product.name,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.textBlack,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                product.shortDescription,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppColors.textMuted,
+                                  height: 1.4,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 10),
+
+                              // Specs highlight (first 2 specs)
+                              ...product.specifications.entries.take(2).map(
+                                    (entry) => Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.check_circle_outline_rounded,
+                                            size: 14,
+                                            color: AppColors.primaryGreen,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              '${entry.key}: ${entry.value}',
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                color: AppColors.textDark,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 8),
+
+                      // Action Button
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () =>
+                              onNavigate('/product/${product.id}'),
+                          icon:
+                              const Icon(Icons.info_outline_rounded, size: 16),
+                          label: const Text(
+                            AppStrings.viewProductDetails,
+                            style: TextStyle(fontSize: 13),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primaryGreenSurface,
+                            foregroundColor: AppColors.primaryGreen,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            side: const BorderSide(
+                              color: AppColors.primaryGreen,
+                              width: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

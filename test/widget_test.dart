@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:alsiddiq_factory/data/services/catalog_service.dart';
 import 'package:alsiddiq_factory/main.dart';
 import 'package:alsiddiq_factory/main_admin.dart';
+import 'package:alsiddiq_factory/presentation/screens/category/category_screen.dart';
+import 'package:alsiddiq_factory/presentation/screens/product_details/product_details_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -20,6 +22,51 @@ void main() {
     await tester.pumpWidget(const AlsiddiqFactoryApp());
     await tester.pump();
     expect(find.byType(AlsiddiqFactoryApp), findsOneWidget);
+  });
+
+  testWidgets('Large AC category & Jumbo cooler details render cleanly',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CategoryScreen(
+            categoryId: 'large_air_conditioners',
+            onNavigate: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      find.text('مكيف صحراوي كبير للمساحات الكبيرة (جامبو)'),
+      findsOneWidget,
+    );
+
+    tester.view.physicalSize = const Size(375, 812);
+    await tester.pump();
+    expect(
+      find.text('مكيف صحراوي كبير للمساحات الكبيرة (جامبو)'),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProductDetailsScreen(
+            productId: 'lac_jumbo_50',
+            onNavigate: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('380 فولت / 3 فيز'), findsOneWidget);
+    expect(find.text('200 لتر'), findsOneWidget);
+    expect(find.text('160 متر مربع'), findsOneWidget);
   });
 
   testWidgets('Standalone Admin portal renders without overflow on desktop and mobile',

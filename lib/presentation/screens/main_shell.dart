@@ -217,7 +217,7 @@ class _MainShellState extends State<MainShell> {
                     children: [
                       Icon(Icons.phone_rounded, size: 16, color: AppColors.primaryGreen),
                       SizedBox(width: 8),
-                      Text('+966 50 000 0000', style: TextStyle(fontSize: 13, color: AppColors.textDark)),
+                      Text('777416219 - 780461000', style: TextStyle(fontSize: 13, color: AppColors.textDark)),
                     ],
                   ),
                   SizedBox(height: 4),
@@ -225,7 +225,12 @@ class _MainShellState extends State<MainShell> {
                     children: [
                       Icon(Icons.location_on_rounded, size: 16, color: AppColors.secondaryBrown),
                       SizedBox(width: 8),
-                      Text('المملكة العربية السعودية', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                      Expanded(
+                        child: Text(
+                          'حضرموت - تريم (دمون)',
+                          style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+                        ),
+                      ),
                     ],
                   ),
                 ],

@@ -38,8 +38,8 @@ class AppStrings {
   static const String statSupport = 'فريق صيانة ودعم فني متخصص';
 
   // Contact Info
-  static const String factoryPhone = '+966 50 000 0000';
+  static const String factoryPhone = '777416219 - 780461000 | 05-416219 - 05-461000';
   static const String factoryEmail = 'sales@alsiddiq-alsayfi.com';
-  static const String factoryLocation = 'المملكة العربية السعودية - المنطقة الصناعية';
+  static const String factoryLocation = 'حضرموت - تريم (المعرض: قبلي ملعب نادي الوحدة • المصنع: دمون - قبلي مسجد النور)';
   static const String workingHours = 'السبت - الخميس: 8:00 صباحاً - 5:00 مساءً';
 }

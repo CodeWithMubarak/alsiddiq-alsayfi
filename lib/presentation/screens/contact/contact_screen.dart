@@ -242,10 +242,14 @@ class _ContactScreenState extends State<ContactScreen> {
                 DropdownMenuItem(
                     value: 'المكيفات الكبيرة', child: Text('المكيفات الكبيرة')),
                 DropdownMenuItem(value: 'البرادات', child: Text('البرادات')),
-                DropdownMenuItem(value: 'الصناديق', child: Text('الصناديق')),
                 DropdownMenuItem(
-                    value: 'الصناعات الكهربائية',
-                    child: Text('الصناعات الكهربائية')),
+                    value: 'صناديق العدادات', child: Text('صناديق العدادات')),
+                DropdownMenuItem(
+                    value: 'الطبلونات واللوحات الكهربائية',
+                    child: Text('الطبلونات واللوحات الكهربائية')),
+                DropdownMenuItem(
+                    value: 'حوامل الكيبلات (كيبل تري)',
+                    child: Text('حوامل الكيبلات (كيبل تري)')),
                 DropdownMenuItem(
                     value: 'استفسار عام', child: Text('استفسار عام / أخرى')),
               ],

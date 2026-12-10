@@ -143,6 +143,37 @@ class FactoryData {
 
     // 2. المكيفات الكبيرة
     ProductModel(
+      id: 'lac_jumbo_50',
+      categoryId: 'large_air_conditioners',
+      name: 'مكيف صحراوي كبير للمساحات الكبيرة (جامبو)',
+      code: 'ASD-LAC-JUMBO-50',
+      shortDescription:
+          'تبريد قوي وفعال للمساحات الكبيرة بمروحة 50 بوصة وحوض ماء 200 لتر يغطي 160 م².',
+      detailedDescription:
+          'مكيف صحراوي كبير من الصديق الصيفي بخبرة منذ عام 1999م في مجال التكييف. صناعة يمنية بهيكل مقاوم للصدأ، تبريد قوي وفعال، صيانة سهلة مع توفر قطع الغيار الكاملة، مناسب للمساجد والصالات والمستودعات والمشاريع الكبرى.',
+      imageUrl: 'assets/images/large_ac_jumbo_spec.jpg',
+      galleryImages: [
+        'assets/images/large_ac_jumbo_spec.jpg',
+        'assets/images/large_ac_1_v2.png',
+        'assets/images/large_ac_2_v2.png',
+      ],
+      specifications: {
+        'الجهد': '380 فولت / 3 فيز',
+        'الاستهلاك': '1.1 كيلو واط',
+        'المروحة': '50 بوصة',
+        'الحجم': 'كبير (جامبو)',
+        'سعة حوض الماء': '200 لتر',
+        'مساحة التبريد': '160 متر مربع',
+        'دوران المروحة': '660 دورة/دقيقة',
+        'نوع القش': 'كرتوني 10 سم',
+        'بلد الصنع': 'صناعة يمنية — خبرة منذ عام 1999م',
+        'المزايا':
+            'تبريد قوي وفعال • هيكل مقاوم للصدأ • صيانة سهلة • قطع غيار متوفرة',
+      },
+      isFeatured: true,
+      badge: 'جامبو 50 بوصة',
+    ),
+    ProductModel(
       id: 'lac_01',
       categoryId: 'large_air_conditioners',
       name: 'مكيف صحراوي صناعي مركزي 1.5 حصان',
@@ -151,8 +182,11 @@ class FactoryData {
           'وحدة مركزية عملاقة مخصصة للمصانع، المستودعات وقاعات المناسبات.',
       detailedDescription:
           'مكيف صناعي ضخم بنظام دفع أمامي أو سفلي، هيكل حديدي سميك مجلفن ومقاوم للعوامل الجوية، مصمم للعمل المتواصل 24/7 تحت أقصى درجات الحرارة.',
-      imageUrl:
-          'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=800&q=80',
+      imageUrl: 'assets/images/large_ac_1_v2.png',
+      galleryImages: [
+        'assets/images/large_ac_1_v2.png',
+        'assets/images/large_ac_2_v2.png',
+      ],
       specifications: {
         'القدرة': '1.5 حصان (صناعي)',
         'معدل تدفق الهواء': '18,000 م³/ساعة',
@@ -171,8 +205,11 @@ class FactoryData {
       shortDescription: 'توربين هواء جبار يغطي مساحات شاسعة بتبريد منعش ورطب.',
       detailedDescription:
           'مخصص للمزارع النموذجية وحظائر الإنتاج وصالات العرض الكبيرة مع نظام تصريف أوتوماتيكي لمنع ترسب الأملاح.',
-      imageUrl:
-          'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80',
+      imageUrl: 'assets/images/large_ac_2_v2.png',
+      galleryImages: [
+        'assets/images/large_ac_2_v2.png',
+        'assets/images/large_ac_1_v2.png',
+      ],
       specifications: {
         'القدرة': '2.0 حصان',
         'معدل تدفق الهواء': '25,000 م³/ساعة',

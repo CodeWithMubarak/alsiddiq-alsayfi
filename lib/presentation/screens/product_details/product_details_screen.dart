@@ -80,7 +80,10 @@ class ProductDetailsScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Breadcrumbs
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
+                  runSpacing: 4,
                   children: [
                     TextButton(
                       onPressed: () => onNavigate('/'),
@@ -127,7 +130,7 @@ class ProductDetailsScreen extends StatelessWidget {
                           children: [
                             Expanded(
                               flex: 5,
-                              child: _buildProductImage(product),
+                              child: _ProductGalleryViewer(product: product),
                             ),
                             const SizedBox(width: 48),
                             Expanded(
@@ -138,7 +141,7 @@ class ProductDetailsScreen extends StatelessWidget {
                         )
                       : Column(
                           children: [
-                            _buildProductImage(product),
+                            _ProductGalleryViewer(product: product),
                             const SizedBox(height: 28),
                             _buildProductInfo(context, product),
                           ],
@@ -153,51 +156,34 @@ class ProductDetailsScreen extends StatelessWidget {
                 const SizedBox(height: 60),
 
                 // Bottom Navigation Buttons
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    if (category != null)
-                      ElevatedButton.icon(
-                        onPressed: () =>
-                            onNavigate('/category/${category.id}'),
-                        icon: const Icon(Icons.arrow_forward_rounded),
-                        label: Text('العودة إلى ${category.title}'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.secondaryBrown,
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      if (category != null)
+                        ElevatedButton.icon(
+                          onPressed: () =>
+                              onNavigate('/category/${category.id}'),
+                          icon: const Icon(Icons.arrow_forward_rounded),
+                          label: Text('العودة إلى ${category.title}'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.secondaryBrown,
+                          ),
                         ),
+                      OutlinedButton.icon(
+                        onPressed: () => onNavigate('/contact'),
+                        icon: const Icon(Icons.chat_bubble_outline_rounded),
+                        label: const Text('استفسار وتواصل بخصوص المنتج'),
                       ),
-                    OutlinedButton.icon(
-                      onPressed: () => onNavigate('/contact'),
-                      icon: const Icon(Icons.chat_bubble_outline_rounded),
-                      label: const Text('استفسار وتواصل بخصوص المنتج'),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
 
                 const SizedBox(height: 60),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProductImage(ProductModel product) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        height: 380,
-        width: double.infinity,
-        color: AppColors.backgroundSoft,
-        child: ProductImageView(
-          imageUrl: product.imageUrl,
-          fit: BoxFit.contain,
-          placeholder: const Center(
-            child: Icon(
-              Icons.precision_manufacturing_rounded,
-              size: 80,
-              color: AppColors.primaryGreen,
             ),
           ),
         ),
@@ -271,7 +257,7 @@ class ProductDetailsScreen extends StatelessWidget {
                 final message = Uri.encodeComponent(
                   'السلام عليكم ورحمة الله، أود الاستفسار عن منتج: ${product.name} (رمز المنتج: ${product.code})',
                 );
-                final uri = Uri.parse('https://wa.me/966500000000?text=$message');
+                final uri = Uri.parse('https://wa.me/967777416219?text=$message');
                 if (await canLaunchUrl(uri)) {
                   await launchUrl(uri, mode: LaunchMode.externalApplication);
                 }
@@ -333,12 +319,14 @@ class ProductDetailsScreen extends StatelessWidget {
             children: const [
               Icon(Icons.tune_rounded, color: AppColors.primaryGreen),
               SizedBox(width: 10),
-              Text(
-                AppStrings.technicalSpecs,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textBlack,
+              Expanded(
+                child: Text(
+                  AppStrings.technicalSpecs,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textBlack,
+                  ),
                 ),
               ),
             ],
@@ -387,6 +375,193 @@ class ProductDetailsScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ProductGalleryViewer extends StatefulWidget {
+  final ProductModel product;
+
+  const _ProductGalleryViewer({required this.product});
+
+  @override
+  State<_ProductGalleryViewer> createState() => _ProductGalleryViewerState();
+}
+
+class _ProductGalleryViewerState extends State<_ProductGalleryViewer> {
+  int _selectedIndex = 0;
+
+  List<String> get _images {
+    final result = <String>[];
+    if (widget.product.imageUrl.trim().isNotEmpty) {
+      result.add(widget.product.imageUrl.trim());
+    }
+    for (final img in widget.product.galleryImages) {
+      final clean = img.trim();
+      if (clean.isNotEmpty && !result.contains(clean)) {
+        result.add(clean);
+      }
+    }
+    if (result.isEmpty) {
+      result.add('assets/images/ac_side.png');
+    }
+    return result;
+  }
+
+  void _openLightbox(BuildContext context, String imageUrl) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                color: Colors.white,
+                constraints: const BoxConstraints(
+                  maxWidth: 960,
+                  maxHeight: 820,
+                ),
+                child: InteractiveViewer(
+                  minScale: 0.8,
+                  maxScale: 4.0,
+                  child: ProductImageView(
+                    imageUrl: imageUrl,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 12,
+              left: 12,
+              child: CircleAvatar(
+                backgroundColor: Colors.black.withAlpha(180),
+                child: IconButton(
+                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final images = _images;
+    final activeIndex =
+        _selectedIndex < images.length ? _selectedIndex : 0;
+    final activeImage = images[activeIndex];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GestureDetector(
+          onTap: () => _openLightbox(context, activeImage),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              height: 390,
+              width: double.infinity,
+              color: const Color(0xFFF6FAF7),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: ProductImageView(
+                      imageUrl: activeImage,
+                      fit: BoxFit.contain,
+                      placeholder: const Center(
+                        child: Icon(
+                          Icons.precision_manufacturing_rounded,
+                          size: 80,
+                          color: AppColors.primaryGreen,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 12,
+                    left: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withAlpha(165),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.zoom_in_rounded,
+                              color: Colors.white, size: 16),
+                          SizedBox(width: 4),
+                          Text(
+                            'اضغط للتكبير',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (images.length > 1) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 76,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: images.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final isSelected = index == activeIndex;
+                return InkWell(
+                  onTap: () => setState(() => _selectedIndex = index),
+                  borderRadius: BorderRadius.circular(10),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: 76,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF6FAF7),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isSelected
+                            ? AppColors.primaryGreen
+                            : AppColors.borderLight,
+                        width: isSelected ? 2.2 : 1,
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: ProductImageView(
+                        imageUrl: images[index],
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

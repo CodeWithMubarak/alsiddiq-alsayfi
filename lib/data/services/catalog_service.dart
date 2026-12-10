@@ -13,7 +13,7 @@ class CatalogService extends ChangeNotifier {
   CatalogService._internal();
 
   static const String _categoriesKey = 'alsadeeq_categories_v6';
-  static const String _productsKey = 'alsadeeq_products_v2';
+  static const String _productsKey = 'alsadeeq_products_v3';
 
   List<CategoryModel> _categories = [];
   List<ProductModel> _products = [];
@@ -77,6 +77,21 @@ class CatalogService extends ChangeNotifier {
     return sorted;
   }
 
+  List<ProductModel> _sortProducts(List<ProductModel> list) {
+    final orderMap = <String, int>{
+      for (int i = 0; i < FactoryData.products.length; i++)
+        FactoryData.products[i].id: i,
+    };
+    final sorted = List<ProductModel>.from(list);
+    sorted.sort((a, b) {
+      final oa = orderMap[a.id] ?? 9999;
+      final ob = orderMap[b.id] ?? 9999;
+      if (oa != ob) return oa.compareTo(ob);
+      return a.id.compareTo(b.id);
+    });
+    return sorted;
+  }
+
   bool _cloudReady = false;
 
   void _initFirestoreSync() async {
@@ -108,9 +123,11 @@ class CatalogService extends ChangeNotifier {
           .snapshots()
           .listen((snapshot) {
         if (snapshot.docs.isNotEmpty || _cloudReady) {
-          _products = snapshot.docs
-              .map((doc) => ProductModel.fromMap(doc.data()))
-              .toList();
+          _products = _sortProducts(
+            snapshot.docs
+                .map((doc) => ProductModel.fromMap(doc.data()))
+                .toList(),
+          );
           _saveToStorage();
           notifyListeners();
         }
@@ -141,12 +158,62 @@ class CatalogService extends ChangeNotifier {
           batch.set(docRef, prod.toMap());
         }
         await batch.commit();
+        await FirebaseFirestore.instance
+            .collection('catalog_migrations')
+            .doc('lac_jumbo_50_v1')
+            .set({'applied': true});
         debugPrint('Firestore successfully seeded with factory data!');
+      } else {
+        await _applyCatalogMigrations();
       }
       return true;
     } catch (e) {
       debugPrint('Firestore seed notice: $e');
       return false;
+    }
+  }
+
+  Future<void> _applyCatalogMigrations() async {
+    try {
+      final migRef = FirebaseFirestore.instance
+          .collection('catalog_migrations')
+          .doc('lac_jumbo_50_v1');
+      final migSnap = await migRef.get();
+      if (migSnap.exists) return;
+
+      final batch = FirebaseFirestore.instance.batch();
+      final jumbo = FactoryData.getProductById('lac_jumbo_50');
+      if (jumbo != null) {
+        batch.set(
+          FirebaseFirestore.instance.collection('products').doc(jumbo.id),
+          jumbo.toMap(),
+        );
+      }
+
+      for (final legacyId in ['lac_01', 'lac_02']) {
+        final prodRef =
+            FirebaseFirestore.instance.collection('products').doc(legacyId);
+        final prodSnap = await prodRef.get();
+        final builtin = FactoryData.getProductById(legacyId);
+        if (prodSnap.exists && builtin != null) {
+          final currentImg = (prodSnap.data()?['imageUrl'] as String?) ?? '';
+          if (currentImg.contains('images.unsplash.com')) {
+            batch.set(
+              prodRef,
+              {
+                'imageUrl': builtin.imageUrl,
+                'galleryImages': builtin.galleryImages,
+              },
+              SetOptions(merge: true),
+            );
+          }
+        }
+      }
+
+      batch.set(migRef, {'applied': true});
+      await batch.commit();
+    } catch (e) {
+      debugPrint('Catalog migration notice: $e');
     }
   }
 
