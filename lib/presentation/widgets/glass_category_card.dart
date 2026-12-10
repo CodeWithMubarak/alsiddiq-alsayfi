@@ -102,12 +102,13 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
     final topImage = images.isNotEmpty ? images[0] : widget.category.imageUrl;
 
     if (images.length == 1) {
-      final h = isWide ? 310.0 : 220.0;
+      final h = isWide ? 355.0 : 265.0;
       return Center(
         child: AnimatedScale(
           scale: _isEngaged ? 1.04 : 1.0,
           duration: const Duration(milliseconds: 250),
           child: SizedBox(
+            width: double.infinity,
             height: h,
             child: _buildProductThumb(topImage, height: h),
           ),
