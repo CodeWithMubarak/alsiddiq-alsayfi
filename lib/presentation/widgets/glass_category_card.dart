@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/category_model.dart';
+import 'product_image_view.dart';
 
 class GlassCategoryCard extends StatefulWidget {
   final CategoryModel category;
@@ -72,29 +73,14 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
     double? width,
     BoxFit fit = BoxFit.contain,
   }) {
-    if (url.startsWith('assets/')) {
-      return Image.asset(
-        url,
-        height: height,
-        width: width,
-        fit: fit,
-        filterQuality: FilterQuality.high,
-        errorBuilder: (context, error, stackTrace) => _buildImagePlaceholder(),
-      );
-    }
-    return Image.network(
-      url,
+    return ProductImageView(
+      imageUrl: url,
       height: height,
       width: width,
       fit: fit,
-      filterQuality: FilterQuality.high,
-      errorBuilder: (context, error, stackTrace) => _buildImagePlaceholder(),
-    );
-  }
-
-  Widget _buildImagePlaceholder() {
-    return const Center(
-      child: Icon(Icons.ac_unit_rounded, color: Colors.white38, size: 40),
+      placeholder: const Center(
+        child: Icon(Icons.ac_unit_rounded, color: Colors.black26, size: 40),
+      ),
     );
   }
 
@@ -254,7 +240,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
               filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
               child: Stack(
                 children: [
-                  // 3. الإطار الزجاجي الخارجي (رمادي مائل جداً إلى الأبيض مع لمعان بلوري)
+                  // 3. الإطار الزجاجي الخارجي (رمادي مائل جداً إلى الأبيض شفاف ليبرز فوق الخلفية الخضراء الفاتحة)
                   Container(
                     width: widget.width,
                     height: widget.height,
@@ -265,19 +251,19 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Colors.white.withAlpha(_isEngaged ? 245 : 225),
-                          const Color(0xFFF3F5F8).withAlpha(_isEngaged ? 230 : 210),
-                          const Color(0xFFE8EBF1).withAlpha(_isEngaged ? 210 : 190),
-                          const Color(0xFFDFE3EA).withAlpha(_isEngaged ? 190 : 170),
+                          Colors.white.withAlpha(_isEngaged ? 225 : 195),
+                          const Color(0xFFF3F5F8).withAlpha(_isEngaged ? 205 : 175),
+                          const Color(0xFFE8EBF1).withAlpha(_isEngaged ? 185 : 155),
+                          const Color(0xFFDFE3EA).withAlpha(_isEngaged ? 170 : 140),
                         ],
                       ),
                       border: Border.all(
-                        color: Colors.white.withAlpha(_isEngaged ? 255 : 230),
+                        color: Colors.white.withAlpha(_isEngaged ? 255 : 225),
                         width: 2.0,
                       ),
                     ),
                     child: Container(
-                      // 4. الإطار الزجاجي الداخلي (Inner Glass Inset Bezel)
+                      // 4. الإطار الزجاجي الداخلي (Inner Glass Inset Bezel - رمادي أبيض زجاجي ناعم)
                       padding: EdgeInsets.symmetric(
                         horizontal: isWide ? (widget.width >= 620 ? 32 : 18) : 16,
                         vertical: isWide ? (widget.height >= 360 ? 24 : 14) : 14,
@@ -288,13 +274,13 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            const Color(0xFFFAFBFC).withAlpha(190),
-                            const Color(0xFFF0F3F7).withAlpha(165),
-                            const Color(0xFFE5E9F0).withAlpha(150),
+                            const Color(0xFFFAFBFC).withAlpha(_isEngaged ? 200 : 175),
+                            const Color(0xFFF0F3F7).withAlpha(_isEngaged ? 180 : 155),
+                            const Color(0xFFE5E9F0).withAlpha(_isEngaged ? 165 : 140),
                           ],
                         ),
                         border: Border.all(
-                          color: Colors.white.withAlpha(_isEngaged ? 230 : 180),
+                          color: Colors.white.withAlpha(_isEngaged ? 235 : 185),
                           width: 1.4,
                         ),
                       ),

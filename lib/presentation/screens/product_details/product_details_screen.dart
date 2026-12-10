@@ -5,6 +5,7 @@ import '../../../core/constants/app_strings.dart';
 import '../../../data/mock_data/factory_data.dart';
 import '../../../data/models/product_model.dart';
 import '../../../data/services/catalog_service.dart';
+import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
 
 class ProductDetailsScreen extends StatelessWidget {
@@ -189,10 +190,10 @@ class ProductDetailsScreen extends StatelessWidget {
         height: 380,
         width: double.infinity,
         color: AppColors.backgroundSoft,
-        child: Image.network(
-          product.imageUrl,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => const Center(
+        child: ProductImageView(
+          imageUrl: product.imageUrl,
+          fit: BoxFit.contain,
+          placeholder: const Center(
             child: Icon(
               Icons.precision_manufacturing_rounded,
               size: 80,

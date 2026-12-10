@@ -4,6 +4,7 @@ import '../../../core/constants/app_strings.dart';
 import '../../../data/mock_data/factory_data.dart';
 import '../../../data/models/product_model.dart';
 import '../../../data/services/catalog_service.dart';
+import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
 
 class CategoryScreen extends StatelessWidget {
@@ -298,10 +299,10 @@ class CategoryScreen extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.network(
-                  product.imageUrl,
+                ProductImageView(
+                  imageUrl: product.imageUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
+                  placeholder: Container(
                     color: AppColors.backgroundSoft,
                     child: const Icon(
                       Icons.precision_manufacturing_rounded,

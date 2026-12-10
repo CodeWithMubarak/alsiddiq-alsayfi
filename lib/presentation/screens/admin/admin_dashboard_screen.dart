@@ -3,6 +3,8 @@ import '../../../core/constants/app_colors.dart';
 import '../../../data/models/category_model.dart';
 import '../../../data/models/product_model.dart';
 import '../../../data/services/catalog_service.dart';
+import '../../../data/services/image_upload_helper.dart';
+import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -411,16 +413,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                       width: 70,
                       height: 70,
                       color: const Color(0xFFF1F5F9),
-                      child: cat.imageUrl.startsWith('assets/')
-                          ? Image.asset(cat.imageUrl, fit: BoxFit.contain)
-                          : Image.network(
-                              cat.imageUrl,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => const Icon(
-                                Icons.image_not_supported_rounded,
-                                color: Colors.grey,
-                              ),
-                            ),
+                      child: ProductImageView(
+                        imageUrl: cat.imageUrl,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -656,16 +652,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                       width: 70,
                       height: 70,
                       color: const Color(0xFFF1F5F9),
-                      child: prod.imageUrl.startsWith('assets/')
-                          ? Image.asset(prod.imageUrl, fit: BoxFit.contain)
-                          : Image.network(
-                              prod.imageUrl,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => const Icon(
-                                Icons.image_not_supported_rounded,
-                                color: Colors.grey,
-                              ),
-                            ),
+                      child: ProductImageView(
+                        imageUrl: prod.imageUrl,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -764,108 +754,395 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     );
   }
 
+  // Shared Image Picker & Preview Section for both Category & Product dialogs
+  Widget _buildImageUploadSection({
+    required String currentUrl,
+    required TextEditingController urlCtrl,
+    required bool isUploading,
+    required ValueChanged<bool> setUploading,
+    required ValueChanged<String> onImagePicked,
+    required VoidCallback onManualChanged,
+    String title = 'الصورة الرئيسية',
+  }) {
+    final bool isLocalDataUri = currentUrl.startsWith('data:image');
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.borderLight),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: 76,
+                  height: 76,
+                  color: Colors.white,
+                  child: ProductImageView(
+                    imageUrl: currentUrl,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: isUploading
+                          ? null
+                          : () async {
+                              setUploading(true);
+                              try {
+                                final encoded =
+                                    await ImageUploadHelper.pickAndEncodeImage();
+                                if (encoded != null) {
+                                  onImagePicked(encoded);
+                                }
+                              } finally {
+                                setUploading(false);
+                              }
+                            },
+                      icon: isUploading
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.add_photo_alternate_rounded,
+                              size: 18),
+                      label: Text(
+                        isUploading
+                            ? 'جاري تجهيز الصورة...'
+                            : 'إرفاق صورة من الجوال / الاستوديو',
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryGreen,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (isLocalDataUri)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryGreenSurface,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 16,
+                              color: AppColors.primaryGreen,
+                            ),
+                            const SizedBox(width: 6),
+                            const Expanded(
+                              child: Text(
+                                'تم إرفاق صورة من الجهاز بنجاح',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.primaryGreenDark,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () =>
+                                  onImagePicked('assets/images/ac_side.png'),
+                              child: const Padding(
+                                padding: EdgeInsets.all(2),
+                                child: Text(
+                                  'تغيير بالرابط',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFFDC2626),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      TextField(
+                        controller: urlCtrl,
+                        onChanged: (_) => onManualChanged(),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          labelText: 'أو أدخل رابط / مسار الصورة',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   // --- Category Dialog (Add / Edit) ---
   void _openCategoryDialog(BuildContext context, {CategoryModel? category}) {
     final isEdit = category != null;
     final titleCtrl = TextEditingController(text: category?.title ?? '');
-    final showcaseCtrl = TextEditingController(text: category?.showcaseTitle ?? '');
+    final showcaseCtrl =
+        TextEditingController(text: category?.showcaseTitle ?? '');
     final descCtrl = TextEditingController(text: category?.description ?? '');
-    final imageCtrl = TextEditingController(text: category?.imageUrl ?? 'assets/images/ac_side.png');
     final badgeCtrl = TextEditingController(text: category?.badge ?? '');
+
+    String mainImage = category?.imageUrl ?? 'assets/images/ac_side.png';
+    final imageCtrl = TextEditingController(
+      text: mainImage.startsWith('data:image') ? '' : mainImage,
+    );
+    final List<String> galleryList = List<String>.from(
+      category?.trioImages ?? const [],
+    );
+    bool isUploadingMain = false;
+    bool isUploadingExtra = false;
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isEdit ? 'تعديل القسم الرئيسي' : 'إضافة قسم رئيسي جديد'),
-        content: SizedBox(
-          width: 520,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم القسم (مثال: المكيفات الصحراوية)',
-                    border: OutlineInputBorder(),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(isEdit ? 'تعديل القسم الرئيسي' : 'إضافة قسم رئيسي جديد'),
+          content: SizedBox(
+            width: 540,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: titleCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'اسم القسم (مثال: المكيفات الصحراوية)',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: showcaseCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'العنوان الترويجي للبطاقة الزجاجية (سطران مع \\n)',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: showcaseCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'العنوان الترويجي للبطاقة الزجاجية (سطران مع \\n)',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'وصف القسم',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'وصف القسم',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: imageCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'مسار أو رابط الصورة الرئيسية',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  _buildImageUploadSection(
+                    title: 'الصورة الرئيسية للقسم',
+                    currentUrl: mainImage,
+                    urlCtrl: imageCtrl,
+                    isUploading: isUploadingMain,
+                    setUploading: (v) =>
+                        setDialogState(() => isUploadingMain = v),
+                    onImagePicked: (newUrl) {
+                      setDialogState(() {
+                        mainImage = newUrl;
+                        imageCtrl.text =
+                            newUrl.startsWith('data:image') ? '' : newUrl;
+                      });
+                    },
+                    onManualChanged: () {
+                      setDialogState(() => mainImage = imageCtrl.text.trim());
+                    },
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: badgeCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'شارة القسم (اختياري مثل: الأكثر طلباً)',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  // Optional Extra Showcase Photos (up to 3)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.borderLight),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'صور العرض الإضافية على البطاقة (اختياري حتى 3)',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                            ),
+                            if (galleryList.length < 3)
+                              TextButton.icon(
+                                onPressed: isUploadingExtra
+                                    ? null
+                                    : () async {
+                                        setDialogState(
+                                            () => isUploadingExtra = true);
+                                        try {
+                                          final picked = await ImageUploadHelper
+                                              .pickAndEncodeImage();
+                                          if (picked != null) {
+                                            setDialogState(() {
+                                              galleryList.add(picked);
+                                            });
+                                          }
+                                        } finally {
+                                          setDialogState(
+                                              () => isUploadingExtra = false);
+                                        }
+                                      },
+                                icon: const Icon(
+                                    Icons.add_circle_outline_rounded,
+                                    size: 16),
+                                label: const Text('إضافة صورة'),
+                              ),
+                          ],
+                        ),
+                        if (galleryList.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: List.generate(galleryList.length, (i) {
+                              return Stack(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Container(
+                                      width: 64,
+                                      height: 64,
+                                      color: Colors.white,
+                                      child: ProductImageView(
+                                        imageUrl: galleryList[i],
+                                        fit: BoxFit.contain,
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 2,
+                                    left: 2,
+                                    child: InkWell(
+                                      onTap: () => setDialogState(
+                                          () => galleryList.removeAt(i)),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(2),
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFDC2626),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.close_rounded,
+                                          size: 14,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            }),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (titleCtrl.text.trim().isEmpty) return;
-
-              final updated = CategoryModel(
-                id: category?.id ?? 'cat_${DateTime.now().millisecondsSinceEpoch}',
-                title: titleCtrl.text.trim(),
-                showcaseTitle: showcaseCtrl.text.trim(),
-                description: descCtrl.text.trim(),
-                imageUrl: imageCtrl.text.trim(),
-                trioImages: category?.trioImages ?? [
-                  imageCtrl.text.trim(),
-                  imageCtrl.text.trim(),
-                  imageCtrl.text.trim(),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: badgeCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'شارة القسم (اختياري مثل: الأكثر طلباً)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
                 ],
-                iconCode: category?.iconCode ?? 'inventory_2',
-                productCount: category?.productCount ?? 0,
-                badge: badgeCtrl.text.trim(),
-              );
-
-              if (isEdit) {
-                _catalog.updateCategory(updated);
-              } else {
-                _catalog.addCategory(updated);
-              }
-              Navigator.pop(ctx);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryGreen,
-              foregroundColor: Colors.white,
+              ),
             ),
-            child: Text(isEdit ? 'حفظ التعديلات' : 'إضافة القسم'),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (titleCtrl.text.trim().isEmpty) return;
+
+                final effectiveMain = mainImage.trim().isNotEmpty
+                    ? mainImage.trim()
+                    : (galleryList.isNotEmpty
+                        ? galleryList.first
+                        : 'assets/images/ac_side.png');
+                final effectiveTrio = galleryList.isNotEmpty
+                    ? List<String>.from(galleryList)
+                    : [effectiveMain];
+
+                final updated = CategoryModel(
+                  id: category?.id ??
+                      'cat_${DateTime.now().millisecondsSinceEpoch}',
+                  title: titleCtrl.text.trim(),
+                  showcaseTitle: showcaseCtrl.text.trim(),
+                  description: descCtrl.text.trim(),
+                  imageUrl: effectiveMain,
+                  trioImages: effectiveTrio,
+                  iconCode: category?.iconCode ?? 'inventory_2',
+                  productCount: category?.productCount ?? 0,
+                  badge: badgeCtrl.text.trim(),
+                );
+
+                if (isEdit) {
+                  _catalog.updateCategory(updated);
+                } else {
+                  _catalog.addCategory(updated);
+                }
+                Navigator.pop(ctx);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryGreen,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(isEdit ? 'حفظ التعديلات' : 'إضافة القسم'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -875,13 +1152,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     final isEdit = product != null;
     final nameCtrl = TextEditingController(text: product?.name ?? '');
     final codeCtrl = TextEditingController(text: product?.code ?? '');
-    final shortDescCtrl = TextEditingController(text: product?.shortDescription ?? '');
-    final detailedDescCtrl = TextEditingController(text: product?.detailedDescription ?? '');
-    final imageCtrl = TextEditingController(text: product?.imageUrl ?? 'assets/images/ac_side.png');
+    final shortDescCtrl =
+        TextEditingController(text: product?.shortDescription ?? '');
+    final detailedDescCtrl =
+        TextEditingController(text: product?.detailedDescription ?? '');
     final badgeCtrl = TextEditingController(text: product?.badge ?? '');
 
+    String mainImage = product?.imageUrl ?? 'assets/images/ac_side.png';
+    final imageCtrl = TextEditingController(
+      text: mainImage.startsWith('data:image') ? '' : mainImage,
+    );
+    bool isUploading = false;
+
     String selectedCategory = product?.categoryId ??
-        (_catalog.categories.isNotEmpty ? _catalog.categories.first.id : 'air_conditioners');
+        (_catalog.categories.isNotEmpty
+            ? _catalog.categories.first.id
+            : 'air_conditioners');
     bool isFeatured = product?.isFeatured ?? false;
 
     showDialog(
@@ -969,12 +1255,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                   ),
                   const SizedBox(height: 12),
 
-                  TextField(
-                    controller: imageCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'رابط أو مسار الصورة الرئيسية',
-                      border: OutlineInputBorder(),
-                    ),
+                  _buildImageUploadSection(
+                    title: 'صورة المنتج (إرفاق من الجوال أو رابط)',
+                    currentUrl: mainImage,
+                    urlCtrl: imageCtrl,
+                    isUploading: isUploading,
+                    setUploading: (v) => setDialogState(() => isUploading = v),
+                    onImagePicked: (newUrl) {
+                      setDialogState(() {
+                        mainImage = newUrl;
+                        imageCtrl.text =
+                            newUrl.startsWith('data:image') ? '' : newUrl;
+                      });
+                    },
+                    onManualChanged: () {
+                      setDialogState(() => mainImage = imageCtrl.text.trim());
+                    },
                   ),
                   const SizedBox(height: 12),
 
@@ -997,15 +1293,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               onPressed: () {
                 if (nameCtrl.text.trim().isEmpty) return;
 
+                final effectiveImage = mainImage.trim().isNotEmpty
+                    ? mainImage.trim()
+                    : 'assets/images/ac_side.png';
+
                 final updated = ProductModel(
-                  id: product?.id ?? 'prod_${DateTime.now().millisecondsSinceEpoch}',
+                  id: product?.id ??
+                      'prod_${DateTime.now().millisecondsSinceEpoch}',
                   categoryId: selectedCategory,
                   name: nameCtrl.text.trim(),
                   code: codeCtrl.text.trim(),
                   shortDescription: shortDescCtrl.text.trim(),
                   detailedDescription: detailedDescCtrl.text.trim(),
-                  imageUrl: imageCtrl.text.trim(),
-                  galleryImages: product?.galleryImages ?? [imageCtrl.text.trim()],
+                  imageUrl: effectiveImage,
+                  galleryImages: [effectiveImage],
                   specifications: product?.specifications ?? {
                     'الضمان': 'سنتان شامل',
                     'بلد الصنع': 'صناعة وطنية سعودية',

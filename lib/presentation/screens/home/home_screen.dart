@@ -159,25 +159,69 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
+        // خلفية القسم الخارجية خضراء فاتحة ناعمة لإبراز التأثير الزجاجي للبطاقات (خارج إطار البطاقة)
         gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
           colors: [
-            Color(0xFFF6F8FA),
-            Color(0xFFECEFF3),
+            Color(0xFFE8F6EE),
+            Color(0xFFD2ECDD),
+            Color(0xFFE2F4EA),
           ],
         ),
       ),
-      padding: EdgeInsets.symmetric(
-        horizontal: isDesktop ? 48.0 : 16.0,
-        vertical: isShortLandscape ? 26.0 : 48.0,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1300),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+      child: Stack(
+        children: [
+          // إضاءات خضراء فاتحة ناعمة في الخلفية لزيادة وضوح عمق البلور والزجاج عند التمرير
+          Positioned(
+            top: -40,
+            right: -60,
+            child: IgnorePointer(
+              child: Container(
+                width: 340,
+                height: 340,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      AppColors.primaryGreenLight.withAlpha(55),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -50,
+            left: -40,
+            child: IgnorePointer(
+              child: Container(
+                width: 380,
+                height: 380,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      AppColors.primaryGreen.withAlpha(45),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: isDesktop ? 48.0 : 16.0,
+              vertical: isShortLandscape ? 26.0 : 48.0,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1300),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
               // Section Header with Title and Horizontal Scroll Navigation Buttons
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -305,9 +349,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
               ),
-            ],
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
