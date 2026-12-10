@@ -7,8 +7,13 @@ import '../../widgets/responsive_layout.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final Function(String route) onNavigate;
+  final bool isStandalone;
 
-  const AdminDashboardScreen({super.key, required this.onNavigate});
+  const AdminDashboardScreen({
+    super.key,
+    required this.onNavigate,
+    this.isStandalone = false,
+  });
 
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
@@ -107,10 +112,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           ),
         ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 16,
         children: [
           Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Container(
                 padding: const EdgeInsets.all(12),
@@ -125,30 +134,34 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                 ),
               ),
               const SizedBox(width: 16),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text(
-                    'لوحة تحكم المدير',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF0F172A),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text(
+                      'لوحة تحكم المدير',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF0F172A),
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'إدارة الأقسام والمنتجات الأساسية والفرعية - الصديق الصيفي',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF64748B),
+                    SizedBox(height: 4),
+                    Text(
+                      'إدارة الأقسام والمنتجات الأساسية والفرعية - الصديق الصيفي',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF64748B),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
             children: [
               OutlinedButton.icon(
                 onPressed: () => _confirmResetDefaults(context),
@@ -160,11 +173,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),
               ),
-              const SizedBox(width: 12),
               ElevatedButton.icon(
                 onPressed: () => widget.onNavigate('/'),
                 icon: const Icon(Icons.storefront_rounded, size: 18),
-                label: const Text('العودة للمتجر'),
+                label: Text(
+                  widget.isStandalone ? 'معاينة الموقع الرسمي' : 'العودة للمتجر',
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primaryGreen,
                   foregroundColor: Colors.white,

@@ -150,29 +150,35 @@ class _MainShellState extends State<MainShell> {
                     title: AppStrings.navCategories,
                     route: '#categories',
                   ),
-                  // Categories Sub-items
-                  Padding(
-                    padding: const EdgeInsets.only(right: 28.0),
-                    child: Column(
-                      children: CatalogService.instance.categories.map((cat) {
-                        return ListTile(
-                          dense: true,
-                          title: Text(
-                            cat.title,
-                            style: const TextStyle(fontSize: 13, color: AppColors.textDark),
-                          ),
-                          trailing: const Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            size: 12,
-                            color: AppColors.primaryGreen,
-                          ),
-                          onTap: () {
-                            Navigator.pop(context);
-                            _navigateTo('/category/${cat.id}');
-                          },
-                        );
-                      }).toList(),
-                    ),
+                  // Categories Sub-items (Live synced from CatalogService)
+                  ListenableBuilder(
+                    listenable: CatalogService.instance,
+                    builder: (context, _) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 28.0),
+                        child: Column(
+                          children: CatalogService.instance.categories.map((cat) {
+                            return ListTile(
+                              dense: true,
+                              title: Text(
+                                cat.title,
+                                style: const TextStyle(
+                                    fontSize: 13, color: AppColors.textDark),
+                              ),
+                              trailing: const Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                size: 12,
+                                color: AppColors.primaryGreen,
+                              ),
+                              onTap: () {
+                                Navigator.pop(context);
+                                _navigateTo('/category/${cat.id}');
+                              },
+                            );
+                          }).toList(),
+                        ),
+                      );
+                    },
                   ),
                   _buildDrawerTile(
                     icon: Icons.info_outline_rounded,
@@ -183,15 +189,6 @@ class _MainShellState extends State<MainShell> {
                     icon: Icons.contact_support_outlined,
                     title: AppStrings.navContact,
                     route: '/contact',
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                    child: Divider(color: AppColors.borderLight),
-                  ),
-                  _buildDrawerTile(
-                    icon: Icons.admin_panel_settings_rounded,
-                    title: 'لوحة تحكم المدير',
-                    route: '/admin',
                   ),
                 ],
               ),

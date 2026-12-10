@@ -20,7 +20,11 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
 
   <title>الصديق الصيفي | رمز التميز في زمن التعدد</title>
-  <link rel="manifest" href="manifest.json">
+  <script>
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+    });
+  </script>
 </head>
 <body>
   <!--

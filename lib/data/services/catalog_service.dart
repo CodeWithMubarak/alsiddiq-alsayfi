@@ -62,20 +62,39 @@ class CatalogService extends ChangeNotifier {
     _initFirestoreSync();
   }
 
+  List<CategoryModel> _sortCategories(List<CategoryModel> list) {
+    final orderMap = <String, int>{
+      for (int i = 0; i < FactoryData.categories.length; i++)
+        FactoryData.categories[i].id: i,
+    };
+    final sorted = List<CategoryModel>.from(list);
+    sorted.sort((a, b) {
+      final oa = orderMap[a.id] ?? 9999;
+      final ob = orderMap[b.id] ?? 9999;
+      if (oa != ob) return oa.compareTo(ob);
+      return a.id.compareTo(b.id);
+    });
+    return sorted;
+  }
+
+  bool _cloudReady = false;
+
   void _initFirestoreSync() async {
     try {
       // Seed Firestore with factory data if collections are empty
-      await _seedFirestoreIfEmpty();
+      _cloudReady = await _seedFirestoreIfEmpty();
 
       // Realtime listener for Categories
       FirebaseFirestore.instance
           .collection('categories')
           .snapshots()
           .listen((snapshot) {
-        if (snapshot.docs.isNotEmpty) {
-          _categories = snapshot.docs
-              .map((doc) => CategoryModel.fromMap(doc.data()))
-              .toList();
+        if (snapshot.docs.isNotEmpty || _cloudReady) {
+          _categories = _sortCategories(
+            snapshot.docs
+                .map((doc) => CategoryModel.fromMap(doc.data()))
+                .toList(),
+          );
           _saveToStorage();
           notifyListeners();
         }
@@ -88,7 +107,7 @@ class CatalogService extends ChangeNotifier {
           .collection('products')
           .snapshots()
           .listen((snapshot) {
-        if (snapshot.docs.isNotEmpty) {
+        if (snapshot.docs.isNotEmpty || _cloudReady) {
           _products = snapshot.docs
               .map((doc) => ProductModel.fromMap(doc.data()))
               .toList();
@@ -103,7 +122,7 @@ class CatalogService extends ChangeNotifier {
     }
   }
 
-  Future<void> _seedFirestoreIfEmpty() async {
+  Future<bool> _seedFirestoreIfEmpty() async {
     try {
       final snap = await FirebaseFirestore.instance
           .collection('categories')
@@ -124,8 +143,10 @@ class CatalogService extends ChangeNotifier {
         await batch.commit();
         debugPrint('Firestore successfully seeded with factory data!');
       }
+      return true;
     } catch (e) {
       debugPrint('Firestore seed notice: $e');
+      return false;
     }
   }
 
@@ -214,6 +235,8 @@ class CatalogService extends ChangeNotifier {
   }
 
   Future<void> deleteCategory(String categoryId) async {
+    final removedProducts =
+        _products.where((p) => p.categoryId == categoryId).toList();
     _categories.removeWhere((c) => c.id == categoryId);
     _products.removeWhere((p) => p.categoryId == categoryId);
     await _saveToStorage();
@@ -225,6 +248,12 @@ class CatalogService extends ChangeNotifier {
           .collection('categories')
           .doc(categoryId)
           .delete();
+      for (final prod in removedProducts) {
+        await FirebaseFirestore.instance
+            .collection('products')
+            .doc(prod.id)
+            .delete();
+      }
     } catch (e) {
       debugPrint('Firestore deleteCategory error: $e');
     }

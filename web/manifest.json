@@ -1,8 +1,8 @@
 {
-    "name": "alsiddiq_factory",
-    "short_name": "alsiddiq_factory",
+    "name": "الصديق الصيفي",
+    "short_name": "الصديق الصيفي",
     "start_url": ".",
-    "display": "standalone",
+    "display": "browser",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
     "description": "A new Flutter project.",

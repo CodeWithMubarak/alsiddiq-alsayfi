@@ -27,6 +27,32 @@
       ]
     },
     {
+      "site": "alsadeeq-alsayfi-admin",
+      "public": "build/admin",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            }
+          ]
+        }
+      ],
+      "rewrites": [
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    {
       "site": "unti1-4dadd",
       "public": "build/web",
       "ignore": [

@@ -73,33 +73,38 @@ class _HomeScreenState extends State<HomeScreen> {
     final isDesktop = ResponsiveLayout.isDesktop(context);
     final isTablet = ResponsiveLayout.isTablet(context);
 
-    return Column(
-      children: [
-        // 1. HERO SECTION: CENTERED TRANSPARENT LOGO (NO TEXT BESIDE IT)
-        _buildHeroSection(context, isDesktop),
+    return ListenableBuilder(
+      listenable: CatalogService.instance,
+      builder: (context, _) {
+        return Column(
+          children: [
+            // 1. HERO SECTION: CENTERED TRANSPARENT LOGO (NO TEXT BESIDE IT)
+            _buildHeroSection(context, isDesktop),
 
-        const SizedBox(height: 10),
+            const SizedBox(height: 10),
 
-        // 2. THE 5 MAIN PRODUCT CATEGORIES (HORIZONTAL RTL SCROLLING - EXACT SAME SIZE)
-        _buildHorizontalCategoriesSection(context, isDesktop, isTablet),
+            // 2. MAIN PRODUCT CATEGORIES (HORIZONTAL RTL SCROLLING - LIVE SYNCED)
+            _buildHorizontalCategoriesSection(context, isDesktop, isTablet),
 
-        const SizedBox(height: 60),
+            const SizedBox(height: 60),
 
-        // 3. TRUST BADGES STRIP
-        _buildTrustBadgesSection(context, isDesktop),
+            // 3. TRUST BADGES STRIP
+            _buildTrustBadgesSection(context, isDesktop),
 
-        const SizedBox(height: 60),
+            const SizedBox(height: 60),
 
-        // 4. ABOUT TEASER SECTION
-        _buildAboutTeaserSection(context, isDesktop),
+            // 4. ABOUT TEASER SECTION
+            _buildAboutTeaserSection(context, isDesktop),
 
-        const SizedBox(height: 60),
+            const SizedBox(height: 60),
 
-        // 5. CALL TO ACTION BANNER
-        _buildCtaBanner(context, isDesktop),
+            // 5. CALL TO ACTION BANNER
+            _buildCtaBanner(context, isDesktop),
 
-        const SizedBox(height: 60),
-      ],
+            const SizedBox(height: 60),
+          ],
+        );
+      },
     );
   }
 

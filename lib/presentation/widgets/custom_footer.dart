@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
-import '../../data/mock_data/factory_data.dart';
+import '../../data/services/catalog_service.dart';
 import 'responsive_layout.dart';
 
 class CustomFooter extends StatelessWidget {
@@ -108,37 +108,42 @@ class CustomFooter extends StatelessWidget {
                       ),
                     ),
 
-                    // Col 2: Categories Links
+                    // Col 2: Categories Links (Live synced)
                     SizedBox(
                       width: isDesktop ? 220 : 160,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'أقسام المنتجات',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          ...FactoryData.categories.map(
-                            (cat) => Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: InkWell(
-                                onTap: () => onNavigate('/category/${cat.id}'),
-                                child: Text(
-                                  cat.title,
-                                  style: const TextStyle(
-                                    color: Color(0xFFD1D5DB),
-                                    fontSize: 13.5,
+                      child: ListenableBuilder(
+                        listenable: CatalogService.instance,
+                        builder: (context, _) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'أقسام المنتجات',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              ...CatalogService.instance.categories.map(
+                                (cat) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: InkWell(
+                                    onTap: () => onNavigate('/category/${cat.id}'),
+                                    child: Text(
+                                      cat.title,
+                                      style: const TextStyle(
+                                        color: Color(0xFFD1D5DB),
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ],
+                            ],
+                          );
+                        },
                       ),
                     ),
 
@@ -164,8 +169,6 @@ class CustomFooter extends StatelessWidget {
                               'تواصل معنا', () => onNavigate('/contact')),
                           _buildFooterLink(
                               'أقسام المنتجات', () => onNavigate('#categories')),
-                          _buildFooterLink(
-                              'لوحة تحكم المدير', () => onNavigate('/admin')),
                         ],
                       ),
                     ),

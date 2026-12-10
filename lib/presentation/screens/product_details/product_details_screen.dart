@@ -19,37 +19,53 @@ class ProductDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final product = CatalogService.instance.getProductById(productId) ??
-        FactoryData.getProductById(productId);
-    final isDesktop = ResponsiveLayout.isDesktop(context);
+    return ListenableBuilder(
+      listenable: CatalogService.instance,
+      builder: (context, _) {
+        final product = CatalogService.instance.getProductById(productId) ??
+            FactoryData.getProductById(productId);
+        final isDesktop = ResponsiveLayout.isDesktop(context);
 
-    if (product == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(60.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.inventory_2_outlined,
-                  size: 64, color: AppColors.secondaryBrown),
-              const SizedBox(height: 16),
-              const Text(
-                'المنتج غير موجود',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        if (product == null) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(60.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.inventory_2_outlined,
+                      size: 64, color: AppColors.secondaryBrown),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'المنتج غير موجود',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: () => onNavigate('/'),
+                    child: const Text(AppStrings.backToHome),
+                  ),
+                ],
               ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: () => onNavigate('/'),
-                child: const Text(AppStrings.backToHome),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+            ),
+          );
+        }
 
-    final category = FactoryData.getCategoryById(product.categoryId);
+        final category =
+            CatalogService.instance.getCategoryById(product.categoryId) ??
+                FactoryData.getCategoryById(product.categoryId);
 
+        return _buildDetailsBody(context, product, category, isDesktop);
+      },
+    );
+  }
+
+  Widget _buildDetailsBody(
+    BuildContext context,
+    ProductModel product,
+    dynamic category,
+    bool isDesktop,
+  ) {
     return SingleChildScrollView(
       child: Padding(
         padding: EdgeInsets.symmetric(

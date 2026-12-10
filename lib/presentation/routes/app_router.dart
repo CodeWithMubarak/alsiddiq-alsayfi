@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../screens/about/about_screen.dart';
-import '../screens/admin/admin_dashboard_screen.dart';
 import '../screens/category/category_screen.dart';
 import '../screens/contact/contact_screen.dart';
 import '../screens/home/home_screen.dart';
@@ -62,12 +61,6 @@ final GoRouter appRouter = GoRouter(
         GoRoute(
           path: '/contact',
           builder: (context, state) => ContactScreen(
-            onNavigate: (route) => _handleNavigate(context, route),
-          ),
-        ),
-        GoRoute(
-          path: '/admin',
-          builder: (context, state) => AdminDashboardScreen(
             onNavigate: (route) => _handleNavigate(context, route),
           ),
         ),
