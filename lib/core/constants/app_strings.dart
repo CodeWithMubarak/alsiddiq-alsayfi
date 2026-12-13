@@ -42,4 +42,11 @@ class AppStrings {
   static const String factoryEmail = 'sales@alsiddiq-alsayfi.com';
   static const String factoryLocation = 'حضرموت - تريم (المعرض: قبلي ملعب نادي الوحدة • المصنع: دمون - قبلي مسجد النور)';
   static const String workingHours = 'السبت - الخميس: 8:00 صباحاً - 5:00 مساءً';
+
+  // Official Social & Catalog URLs
+  static const String instagramUrl =
+      'https://www.instagram.com/als_als10?igsh=MTIxcWNsaHE3NTdzZg==';
+  static const String facebookUrl =
+      'https://www.facebook.com/share/1AknUp1gHR/';
+  static const String whatsappCatalogUrl = 'https://wa.me/c/967777416219';
 }

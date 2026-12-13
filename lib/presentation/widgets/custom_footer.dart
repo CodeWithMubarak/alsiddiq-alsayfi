@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
 import '../../data/services/catalog_service.dart';
 import 'responsive_layout.dart';
+import 'social_links_bar.dart';
 
 class CustomFooter extends StatelessWidget {
   final Function(String route) onNavigate;
@@ -97,13 +98,28 @@ class CustomFooter extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 20),
-                          Row(
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
                             children: [
-                              _buildSocialIcon(Icons.share_rounded),
-                              const SizedBox(width: 12),
-                              _buildSocialIcon(Icons.mail_rounded),
-                              const SizedBox(width: 12),
-                              _buildSocialIcon(Icons.phone_in_talk_rounded),
+                              _buildSocialIcon(
+                                Icons.camera_alt_rounded,
+                                tooltip: 'الإنستقرام',
+                                onTap: () =>
+                                    launchExternalUrl(AppStrings.instagramUrl),
+                              ),
+                              _buildSocialIcon(
+                                Icons.facebook_rounded,
+                                tooltip: 'الفيسبوك',
+                                onTap: () =>
+                                    launchExternalUrl(AppStrings.facebookUrl),
+                              ),
+                              _buildSocialIcon(
+                                Icons.chat_rounded,
+                                tooltip: 'كتالوج منتجاتنا (واتساب)',
+                                onTap: () => launchExternalUrl(
+                                    AppStrings.whatsappCatalogUrl),
+                              ),
                             ],
                           ),
                         ],
@@ -248,14 +264,25 @@ class CustomFooter extends StatelessWidget {
     );
   }
 
-  Widget _buildSocialIcon(IconData icon) {
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF20262C),
+  Widget _buildSocialIcon(
+    IconData icon, {
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF20262C),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, color: Colors.white, size: 18),
+        ),
       ),
-      child: Icon(icon, color: Colors.white70, size: 18),
     );
   }
 

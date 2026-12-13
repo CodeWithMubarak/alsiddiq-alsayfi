@@ -3,6 +3,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/section_header.dart';
+import '../../widgets/social_links_bar.dart';
 
 class ContactScreen extends StatefulWidget {
   final Function(String route) onNavigate;
@@ -60,6 +61,8 @@ class _ContactScreenState extends State<ContactScreen> {
                           _buildContactForm(context),
                         ],
                       ),
+                const SizedBox(height: 36),
+                const SocialFollowCard(),
               ],
             ),
           ),
