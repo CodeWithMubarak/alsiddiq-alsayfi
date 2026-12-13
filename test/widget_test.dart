@@ -85,9 +85,15 @@ void main() {
     await tester.pump();
     expect(find.text('لوحة تحكم المدير'), findsOneWidget);
 
-    // Switch to Products tab on mobile
+    // Switch to Products tab on mobile and open add product dialog
     await tester.tap(find.text('إدارة المنتجات'));
     await tester.pump();
     expect(find.text('إضافة منتج جديد'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('إضافة منتج جديد'));
+    await tester.pump();
+    await tester.tap(find.text('إضافة منتج جديد'));
+    await tester.pump();
+    expect(find.text('إرفاق صورة من الجوال / الاستوديو'), findsOneWidget);
   });
 }

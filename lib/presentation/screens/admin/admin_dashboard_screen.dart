@@ -754,8 +754,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     );
   }
 
+  void _showStatusSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor:
+            isError ? const Color(0xFFDC2626) : AppColors.primaryGreen,
+      ),
+    );
+  }
+
   // Shared Image Picker & Preview Section for both Category & Product dialogs
   Widget _buildImageUploadSection({
+    required BuildContext dialogContext,
     required String currentUrl,
     required TextEditingController urlCtrl,
     required bool isUploading,
@@ -763,6 +775,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     required ValueChanged<String> onImagePicked,
     required VoidCallback onManualChanged,
     String title = 'الصورة الرئيسية',
+    int maxBase64Chars = 220000,
   }) {
     final bool isLocalDataUri = currentUrl.startsWith('data:image');
 
@@ -810,13 +823,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                           : () async {
                               setUploading(true);
                               try {
-                                final encoded =
-                                    await ImageUploadHelper.pickAndEncodeImage();
+                                final encoded = await ImageUploadHelper
+                                    .pickAndEncodeImage(
+                                  maxBase64Chars: maxBase64Chars,
+                                );
+                                if (!dialogContext.mounted) return;
                                 if (encoded != null) {
                                   onImagePicked(encoded);
+                                  _showStatusSnack(
+                                    'تم إرفاق الصورة وتجهيزها بنجاح',
+                                  );
                                 }
+                              } catch (e) {
+                                _showStatusSnack(
+                                  e.toString(),
+                                  isError: true,
+                                );
                               } finally {
-                                setUploading(false);
+                                if (dialogContext.mounted) {
+                                  setUploading(false);
+                                }
                               }
                             },
                       icon: isUploading
@@ -929,6 +955,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     );
     bool isUploadingMain = false;
     bool isUploadingExtra = false;
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -968,10 +995,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                   ),
                   const SizedBox(height: 12),
                   _buildImageUploadSection(
+                    dialogContext: ctx,
                     title: 'الصورة الرئيسية للقسم',
                     currentUrl: mainImage,
                     urlCtrl: imageCtrl,
                     isUploading: isUploadingMain,
+                    maxBase64Chars: 190000,
                     setUploading: (v) =>
                         setDialogState(() => isUploadingMain = v),
                     onImagePicked: (newUrl) {
@@ -1019,21 +1048,46 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                                             () => isUploadingExtra = true);
                                         try {
                                           final picked = await ImageUploadHelper
-                                              .pickAndEncodeImage();
+                                              .pickAndEncodeImage(
+                                            maxBase64Chars: 170000,
+                                          );
+                                          if (!ctx.mounted) return;
                                           if (picked != null) {
                                             setDialogState(() {
                                               galleryList.add(picked);
                                             });
+                                            _showStatusSnack(
+                                              'تمت إضافة الصورة الإضافية بنجاح',
+                                            );
                                           }
+                                        } catch (e) {
+                                          _showStatusSnack(
+                                            e.toString(),
+                                            isError: true,
+                                          );
                                         } finally {
-                                          setDialogState(
-                                              () => isUploadingExtra = false);
+                                          if (ctx.mounted) {
+                                            setDialogState(
+                                                () => isUploadingExtra = false);
+                                          }
                                         }
                                       },
-                                icon: const Icon(
-                                    Icons.add_circle_outline_rounded,
-                                    size: 16),
-                                label: const Text('إضافة صورة'),
+                                icon: isUploadingExtra
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.add_circle_outline_rounded,
+                                        size: 16),
+                                label: Text(
+                                  isUploadingExtra
+                                      ? 'جاري الرفع...'
+                                      : 'إضافة صورة',
+                                ),
                               ),
                           ],
                         ),
@@ -1099,47 +1153,69 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: isSaving ? null : () => Navigator.pop(ctx),
               child: const Text('إلغاء'),
             ),
             ElevatedButton(
-              onPressed: () {
-                if (titleCtrl.text.trim().isEmpty) return;
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      if (titleCtrl.text.trim().isEmpty) {
+                        _showStatusSnack(
+                          'يرجى إدخال اسم القسم أولاً',
+                          isError: true,
+                        );
+                        return;
+                      }
 
-                final effectiveMain = mainImage.trim().isNotEmpty
-                    ? mainImage.trim()
-                    : (galleryList.isNotEmpty
-                        ? galleryList.first
-                        : 'assets/images/ac_side.png');
-                final effectiveTrio = galleryList.isNotEmpty
-                    ? List<String>.from(galleryList)
-                    : [effectiveMain];
+                      setDialogState(() => isSaving = true);
+                      final effectiveMain = mainImage.trim().isNotEmpty
+                          ? mainImage.trim()
+                          : (galleryList.isNotEmpty
+                              ? galleryList.first
+                              : 'assets/images/ac_side.png');
+                      final effectiveTrio = galleryList.isNotEmpty
+                          ? List<String>.from(galleryList)
+                          : [effectiveMain];
 
-                final updated = CategoryModel(
-                  id: category?.id ??
-                      'cat_${DateTime.now().millisecondsSinceEpoch}',
-                  title: titleCtrl.text.trim(),
-                  showcaseTitle: showcaseCtrl.text.trim(),
-                  description: descCtrl.text.trim(),
-                  imageUrl: effectiveMain,
-                  trioImages: effectiveTrio,
-                  iconCode: category?.iconCode ?? 'inventory_2',
-                  productCount: category?.productCount ?? 0,
-                  badge: badgeCtrl.text.trim(),
-                );
+                      final updated = CategoryModel(
+                        id: category?.id ??
+                            'cat_${DateTime.now().millisecondsSinceEpoch}',
+                        title: titleCtrl.text.trim(),
+                        showcaseTitle: showcaseCtrl.text.trim(),
+                        description: descCtrl.text.trim(),
+                        imageUrl: effectiveMain,
+                        trioImages: effectiveTrio,
+                        iconCode: category?.iconCode ?? 'inventory_2',
+                        productCount: category?.productCount ?? 0,
+                        badge: badgeCtrl.text.trim(),
+                      );
 
-                if (isEdit) {
-                  _catalog.updateCategory(updated);
-                } else {
-                  _catalog.addCategory(updated);
-                }
-                Navigator.pop(ctx);
-              },
+                      final String? syncError = isEdit
+                          ? await _catalog.updateCategory(updated)
+                          : await _catalog.addCategory(updated);
+                      if (ctx.mounted) {
+                        Navigator.pop(ctx);
+                      }
+                      if (syncError != null) {
+                        _showStatusSnack(syncError, isError: true);
+                      } else {
+                        _showStatusSnack(
+                          isEdit
+                              ? 'تم حفظ تعديلات القسم ومزامنتها'
+                              : 'تمت إضافة القسم ومزامنته بنجاح',
+                        );
+                      }
+                    },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryGreen,
                 foregroundColor: Colors.white,
               ),
-              child: Text(isEdit ? 'حفظ التعديلات' : 'إضافة القسم'),
+              child: Text(
+                isSaving
+                    ? 'جاري الحفظ...'
+                    : (isEdit ? 'حفظ التعديلات' : 'إضافة القسم'),
+              ),
             ),
           ],
         ),
@@ -1163,6 +1239,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
       text: mainImage.startsWith('data:image') ? '' : mainImage,
     );
     bool isUploading = false;
+    bool isSaving = false;
 
     String selectedCategory = product?.categoryId ??
         (_catalog.categories.isNotEmpty
@@ -1256,6 +1333,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                   const SizedBox(height: 12),
 
                   _buildImageUploadSection(
+                    dialogContext: ctx,
                     title: 'صورة المنتج (إرفاق من الجوال أو رابط)',
                     currentUrl: mainImage,
                     urlCtrl: imageCtrl,
@@ -1286,47 +1364,77 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: isSaving ? null : () => Navigator.pop(ctx),
               child: const Text('إلغاء'),
             ),
             ElevatedButton(
-              onPressed: () {
-                if (nameCtrl.text.trim().isEmpty) return;
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      if (nameCtrl.text.trim().isEmpty) {
+                        _showStatusSnack(
+                          'يرجى إدخال اسم المنتج أولاً',
+                          isError: true,
+                        );
+                        return;
+                      }
 
-                final effectiveImage = mainImage.trim().isNotEmpty
-                    ? mainImage.trim()
-                    : 'assets/images/ac_side.png';
+                      setDialogState(() => isSaving = true);
+                      final effectiveImage = mainImage.trim().isNotEmpty
+                          ? mainImage.trim()
+                          : 'assets/images/ac_side.png';
+                      final preservedGallery = <String>[
+                        effectiveImage,
+                        if (product != null)
+                          ...product.galleryImages.where(
+                            (g) =>
+                                g != product.imageUrl && g != effectiveImage,
+                          ),
+                      ];
 
-                final updated = ProductModel(
-                  id: product?.id ??
-                      'prod_${DateTime.now().millisecondsSinceEpoch}',
-                  categoryId: selectedCategory,
-                  name: nameCtrl.text.trim(),
-                  code: codeCtrl.text.trim(),
-                  shortDescription: shortDescCtrl.text.trim(),
-                  detailedDescription: detailedDescCtrl.text.trim(),
-                  imageUrl: effectiveImage,
-                  galleryImages: [effectiveImage],
-                  specifications: product?.specifications ?? {
-                    'الضمان': 'سنتان شامل',
-                    'بلد الصنع': 'صناعة وطنية سعودية',
-                  },
-                  isFeatured: isFeatured,
-                  badge: badgeCtrl.text.trim(),
-                );
+                      final updated = ProductModel(
+                        id: product?.id ??
+                            'prod_${DateTime.now().millisecondsSinceEpoch}',
+                        categoryId: selectedCategory,
+                        name: nameCtrl.text.trim(),
+                        code: codeCtrl.text.trim(),
+                        shortDescription: shortDescCtrl.text.trim(),
+                        detailedDescription: detailedDescCtrl.text.trim(),
+                        imageUrl: effectiveImage,
+                        galleryImages: preservedGallery,
+                        specifications: product?.specifications ?? {
+                          'الضمان': 'سنتان شامل',
+                          'بلد الصنع': 'صناعة يمنية — الصديق الصيفي',
+                        },
+                        isFeatured: isFeatured,
+                        badge: badgeCtrl.text.trim(),
+                      );
 
-                if (isEdit) {
-                  _catalog.updateProduct(updated);
-                } else {
-                  _catalog.addProduct(updated);
-                }
-                Navigator.pop(ctx);
-              },
+                      final String? syncError = isEdit
+                          ? await _catalog.updateProduct(updated)
+                          : await _catalog.addProduct(updated);
+                      if (ctx.mounted) {
+                        Navigator.pop(ctx);
+                      }
+                      if (syncError != null) {
+                        _showStatusSnack(syncError, isError: true);
+                      } else {
+                        _showStatusSnack(
+                          isEdit
+                              ? 'تم حفظ تعديلات المنتج ومزامنتها'
+                              : 'تمت إضافة المنتج ومزامنته بنجاح',
+                        );
+                      }
+                    },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryGreen,
                 foregroundColor: Colors.white,
               ),
-              child: Text(isEdit ? 'حفظ التعديلات' : 'إضافة المنتج'),
+              child: Text(
+                isSaving
+                    ? 'جاري الحفظ...'
+                    : (isEdit ? 'حفظ التعديلات' : 'إضافة المنتج'),
+              ),
             ),
           ],
         ),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../mock_data/factory_data.dart';
@@ -240,7 +241,26 @@ class CatalogService extends ChangeNotifier {
     }
   }
 
-  Future<void> addCategory(CategoryModel category) async {
+  Future<String?> _syncDoc(
+    String collection,
+    String docId,
+    Map<String, dynamic> data, {
+    bool merge = false,
+  }) async {
+    if (Firebase.apps.isEmpty) return null;
+    try {
+      await FirebaseFirestore.instance
+          .collection(collection)
+          .doc(docId)
+          .set(data, merge ? SetOptions(merge: true) : null);
+      return null;
+    } catch (e) {
+      debugPrint('Firestore $collection/$docId sync error: $e');
+      return 'تم الحفظ محلياً، ولكن تعذرت المزامنة مع السحابة: $e';
+    }
+  }
+
+  Future<String?> addCategory(CategoryModel category) async {
     String uniqueId = category.id.trim();
     if (uniqueId.isEmpty) {
       uniqueId = 'cat_${DateTime.now().millisecondsSinceEpoch}';
@@ -250,17 +270,19 @@ class CatalogService extends ChangeNotifier {
       uniqueId = '${uniqueId}_${DateTime.now().millisecondsSinceEpoch}';
     }
 
+    final effectiveImage = category.imageUrl.trim().isNotEmpty
+        ? category.imageUrl.trim()
+        : 'assets/images/ac_side.png';
+
     final newCat = CategoryModel(
       id: uniqueId,
       title: category.title,
       showcaseTitle: category.showcaseTitle,
       description: category.description,
-      imageUrl: category.imageUrl.isNotEmpty
-          ? category.imageUrl
-          : 'assets/images/ac_side.png',
+      imageUrl: effectiveImage,
       trioImages: category.trioImages.isNotEmpty
           ? category.trioImages
-          : [category.imageUrl, category.imageUrl, category.imageUrl],
+          : [effectiveImage],
       iconCode:
           category.iconCode.isNotEmpty ? category.iconCode : 'inventory_2',
       productCount: category.productCount,
@@ -271,34 +293,18 @@ class CatalogService extends ChangeNotifier {
     await _saveToStorage();
     notifyListeners();
 
-    // Sync to Cloud Firestore
-    try {
-      await FirebaseFirestore.instance
-          .collection('categories')
-          .doc(newCat.id)
-          .set(newCat.toMap());
-    } catch (e) {
-      debugPrint('Firestore addCategory error: $e');
-    }
+    return _syncDoc('categories', newCat.id, newCat.toMap());
   }
 
-  Future<void> updateCategory(CategoryModel category) async {
+  Future<String?> updateCategory(CategoryModel category) async {
     final index = _categories.indexWhere((c) => c.id == category.id);
-    if (index != -1) {
-      _categories[index] = category;
-      await _saveToStorage();
-      notifyListeners();
+    if (index == -1) return null;
 
-      // Sync to Cloud Firestore
-      try {
-        await FirebaseFirestore.instance
-            .collection('categories')
-            .doc(category.id)
-            .set(category.toMap(), SetOptions(merge: true));
-      } catch (e) {
-        debugPrint('Firestore updateCategory error: $e');
-      }
-    }
+    _categories[index] = category;
+    await _saveToStorage();
+    notifyListeners();
+
+    return _syncDoc('categories', category.id, category.toMap(), merge: true);
   }
 
   Future<void> deleteCategory(String categoryId) async {
@@ -340,7 +346,7 @@ class CatalogService extends ChangeNotifier {
     }
   }
 
-  Future<void> addProduct(ProductModel product) async {
+  Future<String?> addProduct(ProductModel product) async {
     String uniqueId = product.id.trim();
     if (uniqueId.isEmpty) {
       uniqueId = 'prod_${DateTime.now().millisecondsSinceEpoch}';
@@ -383,41 +389,24 @@ class CatalogService extends ChangeNotifier {
         productCount: oldCat.productCount + 1,
         badge: oldCat.badge,
       );
-      // Sync category count update
       updateCategory(_categories[catIndex]);
     }
 
     await _saveToStorage();
     notifyListeners();
 
-    // Sync to Cloud Firestore
-    try {
-      await FirebaseFirestore.instance
-          .collection('products')
-          .doc(newProduct.id)
-          .set(newProduct.toMap());
-    } catch (e) {
-      debugPrint('Firestore addProduct error: $e');
-    }
+    return _syncDoc('products', newProduct.id, newProduct.toMap());
   }
 
-  Future<void> updateProduct(ProductModel product) async {
+  Future<String?> updateProduct(ProductModel product) async {
     final index = _products.indexWhere((p) => p.id == product.id);
-    if (index != -1) {
-      _products[index] = product;
-      await _saveToStorage();
-      notifyListeners();
+    if (index == -1) return null;
 
-      // Sync to Cloud Firestore
-      try {
-        await FirebaseFirestore.instance
-            .collection('products')
-            .doc(product.id)
-            .set(product.toMap(), SetOptions(merge: true));
-      } catch (e) {
-        debugPrint('Firestore updateProduct error: $e');
-      }
-    }
+    _products[index] = product;
+    await _saveToStorage();
+    notifyListeners();
+
+    return _syncDoc('products', product.id, product.toMap(), merge: true);
   }
 
   Future<void> deleteProduct(String productId) async {
