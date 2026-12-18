@@ -6,6 +6,7 @@ import 'package:alsiddiq_factory/main_admin.dart';
 import 'package:alsiddiq_factory/presentation/screens/category/category_screen.dart';
 import 'package:alsiddiq_factory/presentation/screens/product_details/product_details_screen.dart';
 import 'package:alsiddiq_factory/presentation/widgets/palm_story_section.dart';
+import 'package:alsiddiq_factory/presentation/widgets/product_image_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -99,7 +100,7 @@ void main() {
     expect(find.text('مناسب للتركيب على جدار طين'), findsOneWidget);
     expect(find.text('دفع هواء قوي وتبريد فعّال'), findsOneWidget);
     expect(find.text('صناعة محلية بجودة موثوقة'), findsOneWidget);
-    expect(find.text('كافة صور المنتج او الاستفسار'), findsOneWidget);
+    expect(find.text('عرض كافة صور المنتج او الاستفسار'), findsOneWidget);
 
     tester.view.physicalSize = const Size(375, 812);
     await tester.pump();
@@ -116,14 +117,20 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(AspectRatio), findsNWidgets(11));
+    expect(find.byType(AspectRatio), findsNothing);
     expect(find.text('واتساب: 777416219'), findsOneWidget);
     expect(find.text('اتصال: 777416219'), findsOneWidget);
 
-    await tester.tap(find.byType(AspectRatio).first);
+    await tester.tap(find.byType(ProductImageView).first);
     await tester.pump();
     expect(find.byType(Dialog), findsOneWidget);
-    expect(find.byType(InteractiveViewer), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(InteractiveViewer),
+      ),
+      findsOneWidget,
+    );
     expect(
       find.descendant(
         of: find.byType(Dialog),

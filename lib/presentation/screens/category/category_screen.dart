@@ -377,42 +377,22 @@ class CategoryScreen extends StatelessWidget {
                   ),
                 ),
 
-                // Formatted 1:1 Official Image
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF6FAF7),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: AppColors.primaryGreen.withAlpha(35),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withAlpha(10),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: AspectRatio(
-                      aspectRatio: 1.0,
-                      child: ProductImageView(
-                        imageUrl: product.imageUrl,
-                        fit: BoxFit.contain,
-                        placeholder: Container(
-                          color: AppColors.backgroundSoft,
-                          child: const Icon(
-                            Icons.precision_manufacturing_rounded,
-                            size: 48,
-                            color: AppColors.primaryGreen,
-                          ),
-                        ),
-                      ),
+                // Main Image as-is (no 1:1 inner frame)
+                ProductImageView(
+                  imageUrl: product.imageUrl,
+                  width: double.infinity,
+                  fit: BoxFit.fitWidth,
+                  placeholder: Container(
+                    height: 240,
+                    color: AppColors.backgroundSoft,
+                    child: const Icon(
+                      Icons.precision_manufacturing_rounded,
+                      size: 48,
+                      color: AppColors.primaryGreen,
                     ),
                   ),
                 ),
+                const SizedBox(height: 14),
 
                 // Highlight Description & Checkmarks under main image
                 Padding(
@@ -474,7 +454,7 @@ class CategoryScreen extends StatelessWidget {
                       onPressed: () => onNavigate('/product/${product.id}'),
                       icon: const Icon(Icons.photo_library_outlined, size: 16),
                       label: const Text(
-                        'كافة صور المنتج او الاستفسار',
+                        'عرض كافة صور المنتج او الاستفسار',
                         style: TextStyle(fontSize: 13),
                       ),
                       style: ElevatedButton.styleFrom(

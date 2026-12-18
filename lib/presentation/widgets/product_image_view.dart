@@ -52,6 +52,31 @@ class ProductImageView extends StatelessWidget {
         );
   }
 
+  Widget _frameBuilder(
+    BuildContext context,
+    Widget child,
+    int? frame,
+    bool wasSynchronouslyLoaded,
+  ) {
+    if (wasSynchronouslyLoaded || frame != null) {
+      return child;
+    }
+    return Container(
+      width: width,
+      height: height ?? 220,
+      alignment: Alignment.center,
+      color: const Color(0xFFF6FAF7),
+      child: const SizedBox(
+        width: 24,
+        height: 24,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: AppColors.primaryGreen,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final trimmed = imageUrl.trim();
@@ -70,6 +95,7 @@ class ProductImageView extends StatelessWidget {
         height: height,
         fit: fit,
         filterQuality: FilterQuality.high,
+        frameBuilder: _frameBuilder,
         errorBuilder: (context, error, stackTrace) => _fallback(),
       );
     }
@@ -81,6 +107,7 @@ class ProductImageView extends StatelessWidget {
         height: height,
         fit: fit,
         filterQuality: FilterQuality.high,
+        frameBuilder: _frameBuilder,
         errorBuilder: (context, error, stackTrace) => _fallback(),
       );
     }
@@ -91,6 +118,7 @@ class ProductImageView extends StatelessWidget {
       height: height,
       fit: fit,
       filterQuality: FilterQuality.high,
+      frameBuilder: _frameBuilder,
       errorBuilder: (context, error, stackTrace) => _fallback(),
     );
   }

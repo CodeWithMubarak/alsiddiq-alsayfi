@@ -153,42 +153,26 @@ class ProductDetailsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 28),
 
-                // Vertical 1:1 Image Stack (exact numbered order, top to bottom)
+                // Vertical Natural Image Stack (exact numbered order, top to bottom, no 1:1 frame)
                 Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 740),
                     child: Column(
                       children: [
                         for (int i = 0; i < images.length; i++) ...[
-                          AspectRatio(
-                            aspectRatio: 1.0,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: AppColors.borderLight),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withAlpha(12),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 6),
-                                  ),
-                                ],
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: () => showEnlargedImageDialog(
-                                  context,
-                                  imageUrl: images[i],
-                                ),
-                                child: ProductImageView(
-                                  imageUrl: images[i],
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => showEnlargedImageDialog(
+                              context,
+                              imageUrl: images[i],
+                            ),
+                            child: ProductImageView(
+                              imageUrl: images[i],
+                              width: double.infinity,
+                              fit: BoxFit.fitWidth,
                             ),
                           ),
-                          if (i < images.length - 1) const SizedBox(height: 20),
+                          if (i < images.length - 1) const SizedBox(height: 16),
                         ],
                       ],
                     ),
