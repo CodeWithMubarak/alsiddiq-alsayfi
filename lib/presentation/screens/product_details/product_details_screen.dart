@@ -686,44 +686,44 @@ void _openImageZoomDialog(BuildContext context, String imageUrl) {
   showDialog<void>(
     context: context,
     barrierColor: Colors.black87,
-    builder: (ctx) => Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.all(16),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              color: Colors.white,
-              constraints: const BoxConstraints(
-                maxWidth: 960,
-                maxHeight: 820,
-              ),
-              child: InteractiveViewer(
-                minScale: 0.8,
-                maxScale: 4.0,
+    builder: (ctx) {
+      final size = MediaQuery.of(ctx).size;
+      return Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                color: Colors.white,
+                width: (size.width * 0.94).clamp(280.0, 1120.0),
+                height: (size.height * 0.88).clamp(280.0, 960.0),
+                padding: const EdgeInsets.all(6),
                 child: ProductImageView(
                   imageUrl: imageUrl,
+                  width: double.infinity,
+                  height: double.infinity,
                   fit: BoxFit.contain,
                 ),
               ),
             ),
-          ),
-          Positioned(
-            top: 12,
-            left: 12,
-            child: CircleAvatar(
-              backgroundColor: Colors.black.withAlpha(180),
-              child: IconButton(
-                icon: const Icon(Icons.close_rounded, color: Colors.white),
-                onPressed: () => Navigator.of(ctx).pop(),
+            Positioned(
+              top: 10,
+              left: 10,
+              child: CircleAvatar(
+                backgroundColor: Colors.black.withAlpha(190),
+                child: IconButton(
+                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-    ),
+          ],
+        ),
+      );
+    },
   );
 }
 

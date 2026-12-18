@@ -88,7 +88,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('مكيف ثلث جدار طين'), findsOneWidget);
-    expect(find.text('مكيف ثلث طين'), findsOneWidget);
+    expect(find.text('مكيف ثلث طين'), findsNothing);
     expect(find.text('كافة صور المنتج او الاستفسار'), findsOneWidget);
 
     tester.view.physicalSize = const Size(375, 812);
@@ -106,6 +106,11 @@ void main() {
     expect(find.byType(AspectRatio), findsNWidgets(11));
     expect(find.text('واتساب: 777416219'), findsOneWidget);
     expect(find.text('اتصال: 777416219'), findsOneWidget);
+
+    await tester.tap(find.byType(AspectRatio).first);
+    await tester.pump();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.byType(InteractiveViewer), findsNothing);
   });
 
   testWidgets('Inline palm story section expands cleanly on desktop and mobile',
