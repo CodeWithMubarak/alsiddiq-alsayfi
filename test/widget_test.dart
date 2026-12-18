@@ -90,9 +90,21 @@ void main() {
     expect(find.text('اقسام المكيفات بالاحجام المختلفة'), findsOneWidget);
     expect(find.text('مكيف ثلث جدار طين'), findsOneWidget);
     expect(find.text('مكيف ثلث طين'), findsNothing);
+    expect(
+      find.text(
+        'مكيف صحراوي بحجم ثلث، مناسب لجدار الطين ويوفر تبريدًا قويًا للمساحات الواسعة.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('مناسب للتركيب على جدار طين'), findsOneWidget);
+    expect(find.text('دفع هواء قوي وتبريد فعّال'), findsOneWidget);
+    expect(find.text('صناعة محلية بجودة موثوقة'), findsOneWidget);
     expect(find.text('كافة صور المنتج او الاستفسار'), findsOneWidget);
 
     tester.view.physicalSize = const Size(375, 812);
+    await tester.pump();
+    expect(find.text('مناسب للتركيب على جدار طين'), findsOneWidget);
+
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
