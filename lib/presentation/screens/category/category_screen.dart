@@ -202,7 +202,7 @@ class CategoryScreen extends StatelessWidget {
                     if (categoryId == 'air_conditioners')
                       const Center(
                         child: Text(
-                          'مكيف ثلث جدار طين',
+                          'اقسام المكيفات بالاحجام المختلفة',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 26,
@@ -323,6 +323,32 @@ class CategoryScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (isGalleryOnly)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF0F8F3),
+                    border: Border(
+                      bottom: BorderSide(color: AppColors.borderLight),
+                    ),
+                  ),
+                  child: Text(
+                    categoryId == 'air_conditioners'
+                        ? 'مكيف ثلث جدار طين'
+                        : product.name,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primaryGreenDark,
+                    ),
+                  ),
+                ),
+
               // Image with Code badge
               Expanded(
                 flex: isGalleryOnly ? 9 : 5,

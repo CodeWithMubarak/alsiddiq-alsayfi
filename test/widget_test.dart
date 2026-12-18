@@ -87,6 +87,7 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(find.text('اقسام المكيفات بالاحجام المختلفة'), findsOneWidget);
     expect(find.text('مكيف ثلث جدار طين'), findsOneWidget);
     expect(find.text('مكيف ثلث طين'), findsNothing);
     expect(find.text('كافة صور المنتج او الاستفسار'), findsOneWidget);
