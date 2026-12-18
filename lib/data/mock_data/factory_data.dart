@@ -99,6 +99,31 @@ class FactoryData {
   static const List<ProductModel> products = [
     // 1. المكيفات
     ProductModel(
+      id: 'ac_thulth_clay',
+      categoryId: 'air_conditioners',
+      name: 'مكيف ثلث طين',
+      code: 'ASD-AC-THULTH',
+      shortDescription: '',
+      detailedDescription: '',
+      imageUrl: 'assets/images/ac_thulth_01.jpg',
+      galleryImages: [
+        'assets/images/ac_thulth_01.jpg',
+        'assets/images/ac_thulth_02.jpg',
+        'assets/images/ac_thulth_03.jpg',
+        'assets/images/ac_thulth_04.jpg',
+        'assets/images/ac_thulth_05.jpg',
+        'assets/images/ac_thulth_06.jpg',
+        'assets/images/ac_thulth_07.jpg',
+        'assets/images/ac_thulth_08.jpg',
+        'assets/images/ac_thulth_09.jpg',
+        'assets/images/ac_thulth_10.jpg',
+        'assets/images/ac_thulth_11.jpg',
+      ],
+      specifications: {},
+      isFeatured: true,
+      badge: '',
+    ),
+    ProductModel(
       id: 'ac_01',
       categoryId: 'air_conditioners',
       name: 'مكيف الصديق الصحراوي الاقتصادي 1/4 حصان',

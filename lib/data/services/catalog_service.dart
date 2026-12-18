@@ -14,7 +14,7 @@ class CatalogService extends ChangeNotifier {
   CatalogService._internal();
 
   static const String _categoriesKey = 'alsadeeq_categories_v6';
-  static const String _productsKey = 'alsadeeq_products_v3';
+  static const String _productsKey = 'alsadeeq_products_v4';
 
   List<CategoryModel> _categories = [];
   List<ProductModel> _products = [];
@@ -163,6 +163,10 @@ class CatalogService extends ChangeNotifier {
             .collection('catalog_migrations')
             .doc('lac_jumbo_50_v1')
             .set({'applied': true});
+        await FirebaseFirestore.instance
+            .collection('catalog_migrations')
+            .doc('ac_thulth_clay_v1')
+            .set({'applied': true});
         debugPrint('Firestore successfully seeded with factory data!');
       } else {
         await _applyCatalogMigrations();
@@ -180,39 +184,56 @@ class CatalogService extends ChangeNotifier {
           .collection('catalog_migrations')
           .doc('lac_jumbo_50_v1');
       final migSnap = await migRef.get();
-      if (migSnap.exists) return;
+      if (!migSnap.exists) {
+        final batch = FirebaseFirestore.instance.batch();
+        final jumbo = FactoryData.getProductById('lac_jumbo_50');
+        if (jumbo != null) {
+          batch.set(
+            FirebaseFirestore.instance.collection('products').doc(jumbo.id),
+            jumbo.toMap(),
+          );
+        }
 
-      final batch = FirebaseFirestore.instance.batch();
-      final jumbo = FactoryData.getProductById('lac_jumbo_50');
-      if (jumbo != null) {
-        batch.set(
-          FirebaseFirestore.instance.collection('products').doc(jumbo.id),
-          jumbo.toMap(),
-        );
-      }
-
-      for (final legacyId in ['lac_01', 'lac_02']) {
-        final prodRef =
-            FirebaseFirestore.instance.collection('products').doc(legacyId);
-        final prodSnap = await prodRef.get();
-        final builtin = FactoryData.getProductById(legacyId);
-        if (prodSnap.exists && builtin != null) {
-          final currentImg = (prodSnap.data()?['imageUrl'] as String?) ?? '';
-          if (currentImg.contains('images.unsplash.com')) {
-            batch.set(
-              prodRef,
-              {
-                'imageUrl': builtin.imageUrl,
-                'galleryImages': builtin.galleryImages,
-              },
-              SetOptions(merge: true),
-            );
+        for (final legacyId in ['lac_01', 'lac_02']) {
+          final prodRef =
+              FirebaseFirestore.instance.collection('products').doc(legacyId);
+          final prodSnap = await prodRef.get();
+          final builtin = FactoryData.getProductById(legacyId);
+          if (prodSnap.exists && builtin != null) {
+            final currentImg = (prodSnap.data()?['imageUrl'] as String?) ?? '';
+            if (currentImg.contains('images.unsplash.com')) {
+              batch.set(
+                prodRef,
+                {
+                  'imageUrl': builtin.imageUrl,
+                  'galleryImages': builtin.galleryImages,
+                },
+                SetOptions(merge: true),
+              );
+            }
           }
         }
+
+        batch.set(migRef, {'applied': true});
+        await batch.commit();
       }
 
-      batch.set(migRef, {'applied': true});
-      await batch.commit();
+      final thulthMigRef = FirebaseFirestore.instance
+          .collection('catalog_migrations')
+          .doc('ac_thulth_clay_v1');
+      final thulthMigSnap = await thulthMigRef.get();
+      if (!thulthMigSnap.exists) {
+        final thulth = FactoryData.getProductById('ac_thulth_clay');
+        if (thulth != null) {
+          final batch = FirebaseFirestore.instance.batch();
+          batch.set(
+            FirebaseFirestore.instance.collection('products').doc(thulth.id),
+            thulth.toMap(),
+          );
+          batch.set(thulthMigRef, {'applied': true});
+          await batch.commit();
+        }
+      }
     } catch (e) {
       debugPrint('Catalog migration notice: $e');
     }

@@ -286,6 +286,9 @@ class CategoryScreen extends StatelessWidget {
   }
 
   Widget _buildProductCard(BuildContext context, ProductModel product) {
+    final bool isGalleryOnly =
+        product.shortDescription.trim().isEmpty && product.specifications.isEmpty;
+
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
@@ -309,14 +312,14 @@ class CategoryScreen extends StatelessWidget {
             children: [
               // Image with Code badge
               Expanded(
-                flex: 5,
+                flex: isGalleryOnly ? 8 : 5,
                 child: Container(
                   color: const Color(0xFFF6FAF7),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.all(6),
+                        padding: EdgeInsets.all(isGalleryOnly ? 4 : 6),
                         child: ProductImageView(
                           imageUrl: product.imageUrl,
                           fit: BoxFit.contain,
@@ -330,27 +333,28 @@ class CategoryScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Positioned(
-                        top: 10,
-                        right: 10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.textBlack.withAlpha(200),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            product.code,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
+                      if (!isGalleryOnly && product.code.isNotEmpty)
+                        Positioned(
+                          top: 10,
+                          right: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppColors.textBlack.withAlpha(200),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              product.code,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
                             ),
                           ),
                         ),
-                      ),
                       if (product.badge.isNotEmpty)
                         Positioned(
                           top: 10,
@@ -379,7 +383,7 @@ class CategoryScreen extends StatelessWidget {
 
               // Details Section
               Expanded(
-                flex: 6,
+                flex: isGalleryOnly ? 3 : 6,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -395,54 +399,59 @@ class CategoryScreen extends StatelessWidget {
                               Text(
                                 product.name,
                                 style: const TextStyle(
-                                  fontSize: 16,
+                                  fontSize: 17,
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.textBlack,
                                 ),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                product.shortDescription,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  color: AppColors.textMuted,
-                                  height: 1.4,
+                              if (product.shortDescription.trim().isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  product.shortDescription,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textMuted,
+                                    height: 1.4,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 10),
-
-                              // Specs highlight (first 2 specs)
-                              ...product.specifications.entries.take(2).map(
-                                    (entry) => Padding(
-                                      padding: const EdgeInsets.only(bottom: 4),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.check_circle_outline_rounded,
-                                            size: 14,
-                                            color: AppColors.primaryGreen,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Expanded(
-                                            child: Text(
-                                              '${entry.key}: ${entry.value}',
-                                              style: const TextStyle(
-                                                fontSize: 11.5,
-                                                color: AppColors.textDark,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
+                              ],
+                              if (product.specifications.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                // Specs highlight (first 2 specs)
+                                ...product.specifications.entries.take(2).map(
+                                      (entry) => Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 4),
+                                        child: Row(
+                                          children: [
+                                            const Icon(
+                                              Icons
+                                                  .check_circle_outline_rounded,
+                                              size: 14,
+                                              color: AppColors.primaryGreen,
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                '${entry.key}: ${entry.value}',
+                                                style: const TextStyle(
+                                                  fontSize: 11.5,
+                                                  color: AppColors.textDark,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                  ),
+                              ],
                             ],
                           ),
                         ),
@@ -455,11 +464,17 @@ class CategoryScreen extends StatelessWidget {
                         child: ElevatedButton.icon(
                           onPressed: () =>
                               onNavigate('/product/${product.id}'),
-                          icon:
-                              const Icon(Icons.info_outline_rounded, size: 16),
-                          label: const Text(
-                            AppStrings.viewProductDetails,
-                            style: TextStyle(fontSize: 13),
+                          icon: Icon(
+                            isGalleryOnly
+                                ? Icons.photo_library_outlined
+                                : Icons.info_outline_rounded,
+                            size: 16,
+                          ),
+                          label: Text(
+                            isGalleryOnly
+                                ? 'عرض الصور والاستفسار (${product.galleryImages.length})'
+                                : AppStrings.viewProductDetails,
+                            style: const TextStyle(fontSize: 13),
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primaryGreenSurface,

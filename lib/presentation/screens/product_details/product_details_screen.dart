@@ -56,8 +56,320 @@ class ProductDetailsScreen extends StatelessWidget {
             CatalogService.instance.getCategoryById(product.categoryId) ??
                 FactoryData.getCategoryById(product.categoryId);
 
+        final bool isVerticalGalleryOnly =
+            product.shortDescription.trim().isEmpty &&
+                product.detailedDescription.trim().isEmpty &&
+                product.specifications.isEmpty &&
+                product.galleryImages.isNotEmpty;
+
+        if (isVerticalGalleryOnly) {
+          return _buildVerticalGalleryBody(
+            context,
+            product,
+            category,
+            isDesktop,
+          );
+        }
+
         return _buildDetailsBody(context, product, category, isDesktop);
       },
+    );
+  }
+
+  Widget _buildBreadcrumbs(dynamic category, ProductModel product) {
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        TextButton(
+          onPressed: () => onNavigate('/'),
+          child: const Text(AppStrings.backToHome),
+        ),
+        const Text(' / '),
+        if (category != null) ...[
+          TextButton(
+            onPressed: () => onNavigate('/category/${category.id}'),
+            child: Text(category.title),
+          ),
+          const Text(' / '),
+        ],
+        Text(
+          product.name,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: AppColors.textBlack,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _launchExternalUri(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  Widget _buildVerticalGalleryBody(
+    BuildContext context,
+    ProductModel product,
+    dynamic category,
+    bool isDesktop,
+  ) {
+    final images = _collectProductImages(product);
+    final whatsappMsg = Uri.encodeComponent(
+      'السلام عليكم ورحمة الله وبركاته، أود الاستفسار وطلب ${product.name} من الصديق الصيفي.',
+    );
+
+    return SingleChildScrollView(
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: isDesktop ? 64.0 : 16.0,
+          vertical: 32.0,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildBreadcrumbs(category, product),
+                const SizedBox(height: 16),
+
+                // Title Only
+                Center(
+                  child: Text(
+                    product.name,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: isDesktop ? 32 : 24,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.textBlack,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 28),
+
+                // Vertical 1:1 Image Stack (exact numbered order, top to bottom)
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 740),
+                    child: Column(
+                      children: [
+                        for (int i = 0; i < images.length; i++) ...[
+                          AspectRatio(
+                            aspectRatio: 1.0,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppColors.borderLight),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withAlpha(12),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ],
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () =>
+                                    _openImageZoomDialog(context, images[i]),
+                                child: ProductImageView(
+                                  imageUrl: images[i],
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (i < images.length - 1) const SizedBox(height: 20),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 36),
+
+                // Direct Phone & WhatsApp Inquiry Box
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 740),
+                    child: Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.all(isDesktop ? 28 : 20),
+                      decoration: BoxDecoration(
+                        gradient: AppColors.greenGradient,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primaryGreen.withAlpha(55),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.support_agent_rounded,
+                                  color: Colors.white, size: 26),
+                              SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'للاستفسار والطلب المباشر',
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'للاستفسار عن السعر والتفاصيل أو طلب ${product.name}، تواصل معنا مباشرة عبر الواتساب أو بالاتصال بالأرقام التالية:',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14.5,
+                              height: 1.6,
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: [
+                              ElevatedButton.icon(
+                                onPressed: () => _launchExternalUri(
+                                  'https://wa.me/967777416219?text=$whatsappMsg',
+                                ),
+                                icon: const Icon(Icons.chat_rounded,
+                                    color: Colors.white),
+                                label: const Text('واتساب: 777416219'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF25D366),
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                    vertical: 14,
+                                  ),
+                                ),
+                              ),
+                              ElevatedButton.icon(
+                                onPressed: () => _launchExternalUri(
+                                  'https://wa.me/967780461000?text=$whatsappMsg',
+                                ),
+                                icon: const Icon(Icons.chat_rounded,
+                                    color: Colors.white),
+                                label: const Text('واتساب: 780461000'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF128C7E),
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                    vertical: 14,
+                                  ),
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    _launchExternalUri('tel:777416219'),
+                                icon: const Icon(Icons.phone_rounded,
+                                    color: Colors.white),
+                                label: const Text('اتصال: 777416219'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  side: const BorderSide(color: Colors.white70),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 14,
+                                  ),
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    _launchExternalUri('tel:780461000'),
+                                icon: const Icon(Icons.phone_rounded,
+                                    color: Colors.white),
+                                label: const Text('اتصال: 780461000'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  side: const BorderSide(color: Colors.white70),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 14,
+                                  ),
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    _launchExternalUri('tel:05416219'),
+                                icon: const Icon(Icons.call_rounded,
+                                    color: Colors.white),
+                                label: const Text('هاتف: 05 416219'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  side: const BorderSide(color: Colors.white54),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 14,
+                                  ),
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    _launchExternalUri('tel:05461000'),
+                                icon: const Icon(Icons.call_rounded,
+                                    color: Colors.white),
+                                label: const Text('هاتف: 05 461000'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  side: const BorderSide(color: Colors.white54),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 14,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 36),
+
+                if (category != null)
+                  Center(
+                    child: ElevatedButton.icon(
+                      onPressed: () => onNavigate('/category/${category.id}'),
+                      icon: const Icon(Icons.arrow_forward_rounded),
+                      label: Text('العودة إلى ${category.title}'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.secondaryBrown,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 26,
+                          vertical: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                const SizedBox(height: 40),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -80,33 +392,7 @@ class ProductDetailsScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Breadcrumbs
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 4,
-                  runSpacing: 4,
-                  children: [
-                    TextButton(
-                      onPressed: () => onNavigate('/'),
-                      child: const Text(AppStrings.backToHome),
-                    ),
-                    const Text(' / '),
-                    if (category != null) ...[
-                      TextButton(
-                        onPressed: () =>
-                            onNavigate('/category/${category.id}'),
-                        child: Text(category.title),
-                      ),
-                      const Text(' / '),
-                    ],
-                    Text(
-                      product.name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textBlack,
-                      ),
-                    ),
-                  ],
-                ),
+                _buildBreadcrumbs(category, product),
                 const SizedBox(height: 24),
 
                 // Main Details Card
@@ -379,6 +665,68 @@ class ProductDetailsScreen extends StatelessWidget {
   }
 }
 
+List<String> _collectProductImages(ProductModel product) {
+  final result = <String>[];
+  if (product.imageUrl.trim().isNotEmpty) {
+    result.add(product.imageUrl.trim());
+  }
+  for (final img in product.galleryImages) {
+    final clean = img.trim();
+    if (clean.isNotEmpty && !result.contains(clean)) {
+      result.add(clean);
+    }
+  }
+  if (result.isEmpty) {
+    result.add('assets/images/ac_side.png');
+  }
+  return result;
+}
+
+void _openImageZoomDialog(BuildContext context, String imageUrl) {
+  showDialog<void>(
+    context: context,
+    barrierColor: Colors.black87,
+    builder: (ctx) => Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(16),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              color: Colors.white,
+              constraints: const BoxConstraints(
+                maxWidth: 960,
+                maxHeight: 820,
+              ),
+              child: InteractiveViewer(
+                minScale: 0.8,
+                maxScale: 4.0,
+                child: ProductImageView(
+                  imageUrl: imageUrl,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 12,
+            left: 12,
+            child: CircleAvatar(
+              backgroundColor: Colors.black.withAlpha(180),
+              child: IconButton(
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _ProductGalleryViewer extends StatefulWidget {
   final ProductModel product;
 
@@ -391,71 +739,9 @@ class _ProductGalleryViewer extends StatefulWidget {
 class _ProductGalleryViewerState extends State<_ProductGalleryViewer> {
   int _selectedIndex = 0;
 
-  List<String> get _images {
-    final result = <String>[];
-    if (widget.product.imageUrl.trim().isNotEmpty) {
-      result.add(widget.product.imageUrl.trim());
-    }
-    for (final img in widget.product.galleryImages) {
-      final clean = img.trim();
-      if (clean.isNotEmpty && !result.contains(clean)) {
-        result.add(clean);
-      }
-    }
-    if (result.isEmpty) {
-      result.add('assets/images/ac_side.png');
-    }
-    return result;
-  }
-
-  void _openLightbox(BuildContext context, String imageUrl) {
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.black87,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(16),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                color: Colors.white,
-                constraints: const BoxConstraints(
-                  maxWidth: 960,
-                  maxHeight: 820,
-                ),
-                child: InteractiveViewer(
-                  minScale: 0.8,
-                  maxScale: 4.0,
-                  child: ProductImageView(
-                    imageUrl: imageUrl,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 12,
-              left: 12,
-              child: CircleAvatar(
-                backgroundColor: Colors.black.withAlpha(180),
-                child: IconButton(
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
-                  onPressed: () => Navigator.of(ctx).pop(),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final images = _images;
+    final images = _collectProductImages(widget.product);
     final activeIndex =
         _selectedIndex < images.length ? _selectedIndex : 0;
     final activeImage = images[activeIndex];
@@ -464,7 +750,7 @@ class _ProductGalleryViewerState extends State<_ProductGalleryViewer> {
       mainAxisSize: MainAxisSize.min,
       children: [
         GestureDetector(
-          onTap: () => _openLightbox(context, activeImage),
+          onTap: () => _openImageZoomDialog(context, activeImage),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
             child: Container(

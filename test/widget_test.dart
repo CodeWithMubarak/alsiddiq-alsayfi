@@ -70,6 +70,42 @@ void main() {
     expect(find.text('160 متر مربع'), findsOneWidget);
   });
 
+  testWidgets('Air conditioners section & Thulth Clay 1:1 vertical gallery render cleanly',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CategoryScreen(
+            categoryId: 'air_conditioners',
+            onNavigate: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('مكيف ثلث طين'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(375, 812);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProductDetailsScreen(
+            productId: 'ac_thulth_clay',
+            onNavigate: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(AspectRatio), findsNWidgets(11));
+    expect(find.text('واتساب: 777416219'), findsOneWidget);
+    expect(find.text('اتصال: 777416219'), findsOneWidget);
+  });
+
   testWidgets('Inline palm story section expands cleanly on desktop and mobile',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1280, 900);
