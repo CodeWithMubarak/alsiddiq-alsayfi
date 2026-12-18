@@ -7,7 +7,6 @@ class AppStrings {
   // Navigation Links
   static const String navHome = 'الرئيسية';
   static const String navCategories = 'أقسام المنتجات';
-  static const String navAbout = 'من نحن';
   static const String navContact = 'تواصل معنا';
   static const String navCatalog = 'الكتالوج';
 
@@ -17,9 +16,6 @@ class AppStrings {
   
   static const String whyChooseUsTitle = 'لماذا يختار عملاؤنا الصديق الصيفي؟';
   static const String whyChooseUsSubtitle = 'نجمع بين الخبرة العريقة وأحدث خطوط الإنتاج والتقنيات العصرية لنقدم منتجات تفوق التوقعات';
-
-  static const String aboutSectionTitle = 'عن الصديق الصيفي';
-  static const String aboutBadge = 'صناعة معتمدة وموثوقة';
 
   // Product Actions
   static const String exploreCategory = 'تصفح القسم';

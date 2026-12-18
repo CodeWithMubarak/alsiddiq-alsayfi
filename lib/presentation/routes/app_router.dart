@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../screens/about/about_screen.dart';
 import '../screens/category/category_screen.dart';
 import '../screens/contact/contact_screen.dart';
 import '../screens/home/home_screen.dart';
@@ -51,12 +50,6 @@ final GoRouter appRouter = GoRouter(
               onNavigate: (route) => _handleNavigate(context, route),
             );
           },
-        ),
-        GoRoute(
-          path: '/about',
-          builder: (context, state) => AboutScreen(
-            onNavigate: (route) => _handleNavigate(context, route),
-          ),
         ),
         GoRoute(
           path: '/contact',

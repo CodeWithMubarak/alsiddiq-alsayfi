@@ -107,12 +107,6 @@ class CustomNavbar extends StatelessWidget implements PreferredSizeWidget {
                 ),
                 const SizedBox(width: 28),
                 _buildNavItem(
-                  AppStrings.navAbout,
-                  '/about',
-                  activeRoute == '/about',
-                ),
-                const SizedBox(width: 28),
-                _buildNavItem(
                   AppStrings.navContact,
                   '/contact',
                   activeRoute == '/contact',

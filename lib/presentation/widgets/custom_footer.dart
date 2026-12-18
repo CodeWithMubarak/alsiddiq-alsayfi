@@ -182,8 +182,6 @@ class CustomFooter extends StatelessWidget {
                           const SizedBox(height: 14),
                           _buildFooterLink('الرئيسية', () => onNavigate('/')),
                           _buildFooterLink(
-                              'من نحن', () => onNavigate('/about')),
-                          _buildFooterLink(
                               'تواصل معنا', () => onNavigate('/contact')),
                           _buildFooterLink(
                               'أقسام المنتجات', () => onNavigate('#categories')),

@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../core/constants/app_assets.dart';
-import '../../../core/constants/app_colors.dart';
-import '../../../core/constants/app_strings.dart';
-import '../../widgets/responsive_layout.dart';
-import '../../widgets/section_header.dart';
-import '../../widgets/social_links_bar.dart';
+import '../../core/constants/app_assets.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_strings.dart';
+import 'social_links_bar.dart';
 
 class _StoryChapter {
   final String title;
@@ -20,10 +18,21 @@ class _StoryChapter {
   });
 }
 
-class AboutScreen extends StatelessWidget {
-  final Function(String route) onNavigate;
+/// Interactive palm story section displayed inline on the Home screen.
+class PalmStorySection extends StatefulWidget {
+  final bool isDesktop;
 
-  const AboutScreen({super.key, required this.onNavigate});
+  const PalmStorySection({
+    super.key,
+    required this.isDesktop,
+  });
+
+  @override
+  State<PalmStorySection> createState() => _PalmStorySectionState();
+}
+
+class _PalmStorySectionState extends State<PalmStorySection> {
+  bool _isExpanded = false;
 
   static const List<_StoryChapter> _storyChapters = [
     _StoryChapter(
@@ -113,7 +122,11 @@ class AboutScreen extends StatelessWidget {
     ),
   ];
 
-  void _openImageLightbox(BuildContext context, String assetPath, String caption) {
+  void _openImageLightbox(
+    BuildContext context,
+    String assetPath,
+    String caption,
+  ) {
     showDialog<void>(
       context: context,
       barrierColor: Colors.black87,
@@ -173,282 +186,286 @@ class AboutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop = ResponsiveLayout.isDesktop(context);
+    final isDesktop = widget.isDesktop;
 
-    return SingleChildScrollView(
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: isDesktop ? 64.0 : 18.0,
-          vertical: 44.0,
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1180),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const SectionHeader(
-                  tag: 'حكاية الهوية والجذور • منذ عام 1999م',
-                  title: 'من نخلةٍ على قارعة الطريق... وُلد رمز التميز',
-                  subtitle:
-                      'حكاية النخلة التي اختارها المؤسس العم عبيد رحمه الله لتصبح هوية الصديق الصيفي',
-                ),
-                const SizedBox(height: 36),
-
-                // Heritage Showcase Card with Original Palm Photos & Brand Identity
-                Container(
-                  padding: EdgeInsets.all(isDesktop ? 32 : 18),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: [Color(0xFFF4FAF6), Colors.white],
+    final Widget palmImageCard = InkWell(
+      onTap: () => _openImageLightbox(
+        context,
+        AppAssets.originalPalmStory,
+        'النخلة الأصلية في تريم ← شعار الصديق الصيفي',
+      ),
+      borderRadius: BorderRadius.circular(20),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.borderLight),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withAlpha(18),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Image.asset(
+                AppAssets.originalPalmStory,
+                height: isDesktop ? 360 : 230,
+                width: double.infinity,
+                fit: BoxFit.contain,
+              ),
+              Positioned(
+                bottom: 14,
+                right: 14,
+                left: 14,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
                     ),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: AppColors.primaryGreen.withAlpha(55),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withAlpha(240),
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withAlpha(25),
+                          blurRadius: 10,
+                        ),
+                      ],
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(12),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      if (isDesktop)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 6,
-                              child: _buildPhotoCard(
-                                context,
-                                assetPath: AppAssets.originalPalmStory,
-                                caption: 'النخلة الأصلية في تريم ← شعار الصديق الصيفي',
-                                height: 360,
-                              ),
-                            ),
-                            const SizedBox(width: 20),
-                            Expanded(
-                              flex: 4,
-                              child: _buildPhotoCard(
-                                context,
-                                assetPath: AppAssets.originalPalmPhoto,
-                                caption: 'النخلة الأصلية بجذوعها المتفرعة من أصل واحد',
-                                height: 360,
-                              ),
-                            ),
-                          ],
-                        )
-                      else
-                        Column(
-                          children: [
-                            _buildPhotoCard(
-                              context,
-                              assetPath: AppAssets.originalPalmStory,
-                              caption: 'النخلة الأصلية في تريم ← شعار الصديق الصيفي',
-                              height: 240,
-                            ),
-                            const SizedBox(height: 16),
-                            _buildPhotoCard(
-                              context,
-                              assetPath: AppAssets.originalPalmPhoto,
-                              caption: 'النخلة الأصلية بجذوعها المتفرعة من أصل واحد',
-                              height: 240,
-                            ),
-                          ],
-                        ),
-                      const SizedBox(height: 24),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 16,
-                        ),
-                        decoration: BoxDecoration(
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.park_rounded,
                           color: AppColors.primaryGreen,
-                          borderRadius: BorderRadius.circular(14),
+                          size: 22,
                         ),
-                        child: const Text(
-                          '«هذه ليست نخلةً تشبه شعارنا... هذه هي النخلة التي وُلد منها شعارنا» 🌴',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            height: 1.5,
+                        SizedBox(width: 8),
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'النخلة الأصلية • تريم - حضرموت',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  color: AppColors.textBlack,
+                                ),
+                              ),
+                              Text(
+                                'منذ عام 1999م — أصلٌ واحد وفروعٌ متعددة',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 40),
-
-                // Story Chapters
-                ...List.generate(_storyChapters.length, (index) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: _buildStoryChapterCard(_storyChapters[index], isDesktop),
-                  );
-                }),
-
-                const SizedBox(height: 24),
-
-                // Vision, Mission & Values Pillars
-                Wrap(
-                  spacing: 24,
-                  runSpacing: 24,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    _buildPillarCard(
-                      icon: Icons.visibility_rounded,
-                      title: 'رؤيتنا الصناعية',
-                      description:
-                          'أن نكون في الصديق الصيفي نموذجاً رائداً للصناعة الوطنية المتنوعة، انطلاقاً من حضرموت نحو آفاق أوسع بجودة ثابتة وتطوير مستمر.',
-                    ),
-                    _buildPillarCard(
-                      icon: Icons.flag_rounded,
-                      title: 'رسالتنا',
-                      description:
-                          'تصنيع مكيفات صحراوية ومبردات مياه ومنتجات وصناعات كهربائية (صناديق عدادات، طبلونات، حوامل كيبلات) تجمع بين الكفاءة والمتانة وسهولة الصيانة.',
-                    ),
-                    _buildPillarCard(
-                      icon: Icons.verified_user_rounded,
-                      title: 'قيمنا',
-                      description:
-                          'الأصالة المتجذرة في الإتقان، جودة التصنيع، الصيانة السهلة مع توفر قطع الغيار، والوفاء بثقة عملائنا منذ عام 1999م.',
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 36),
-
-                // Social & Catalog Links Card
-                const SocialFollowCard(),
-
-                const SizedBox(height: 40),
-
-                // Back to home CTA
-                ElevatedButton.icon(
-                  onPressed: () => onNavigate('/'),
-                  icon: const Icon(Icons.arrow_forward_rounded),
-                  label: const Text(AppStrings.backToHome),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 32,
-                      vertical: 18,
+                      ],
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
-  }
 
-  Widget _buildPhotoCard(
-    BuildContext context, {
-    required String assetPath,
-    required String caption,
-    required double height,
-  }) {
-    return InkWell(
-      onTap: () => _openImageLightbox(context, assetPath, caption),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.borderLight),
+    final Widget storyCopy = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: AppColors.secondaryBrownSurface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: AppColors.secondaryBrown.withAlpha(50),
+            ),
+          ),
+          child: const Text(
+            'حكاية الهوية • تريم - حضرموت',
+            style: TextStyle(
+              color: AppColors.secondaryBrown,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
+        const SizedBox(height: 16),
+        Text(
+          'من نخلةٍ على قارعة الطريق... وُلد رمز التميز',
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: AppColors.textBlack,
+              ),
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'بدأت حكاية شعار الصديق الصيفي على جانب طريق في مدينة تريم بحضرموت، حين استوقفت نخلةٌ متفرعة الجذوع من أصل واحد مؤسسَ المشروع العم عبيد رحمه الله، فاختارها لتصبح رمزاً لصناعةٍ تجمع بين الأصالة والجودة وتنوع الإنتاج منذ عام 1999م.',
+          style: TextStyle(
+            fontSize: 15,
+            color: AppColors.textDark,
+            height: 1.75,
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          '«هذه ليست نخلةً تشبه شعارنا... هذه هي النخلة التي وُلد منها شعارنا» 🌴',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: AppColors.primaryGreenDark,
+          ),
+        ),
+        const SizedBox(height: 24),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
           children: [
-            SizedBox(
-              height: height,
-              width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.asset(assetPath, fit: BoxFit.contain),
-                  Positioned(
-                    bottom: 10,
-                    left: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withAlpha(160),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.zoom_in_rounded,
-                            color: Colors.white,
-                            size: 15,
-                          ),
-                          SizedBox(width: 4),
-                          Text(
-                            'تكبير',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+            ElevatedButton.icon(
+              onPressed: () => setState(() => _isExpanded = !_isExpanded),
+              icon: Icon(
+                _isExpanded
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.menu_book_rounded,
+                size: 18,
+              ),
+              label: Text(
+                _isExpanded ? 'إخفاء تفاصيل الحكاية' : 'اقرأ حكاية النخلة كاملة',
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryGreen,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 22,
+                  vertical: 14,
+                ),
               ),
             ),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              color: const Color(0xFFF8FBF9),
-              child: Text(
-                caption,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textDark,
+            OutlinedButton.icon(
+              onPressed: () => launchExternalUrl(AppStrings.whatsappCatalogUrl),
+              icon: const Icon(Icons.chat_rounded, size: 18),
+              label: const Text('كتالوج المنتجات (واتساب)'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primaryGreenDark,
+                side: const BorderSide(color: AppColors.primaryGreen),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
                 ),
               ),
             ),
           ],
         ),
+      ],
+    );
+
+    return Container(
+      color: AppColors.backgroundSoft,
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? 64.0 : 20.0,
+        vertical: isDesktop ? 70.0 : 48.0,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1240),
+          child: Column(
+            children: [
+              isDesktop
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(flex: 5, child: palmImageCard),
+                        const SizedBox(width: 48),
+                        Expanded(flex: 6, child: storyCopy),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        palmImageCard,
+                        const SizedBox(height: 28),
+                        storyCopy,
+                      ],
+                    ),
+              if (_isExpanded) ...[
+                const SizedBox(height: 36),
+                InkWell(
+                  onTap: () => _openImageLightbox(
+                    context,
+                    AppAssets.originalPalmPhoto,
+                    'النخلة الأصلية بجذوعها المتفرعة من أصل واحد — تريم، حضرموت',
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.borderLight),
+                    ),
+                    child: Column(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.asset(
+                            AppAssets.originalPalmPhoto,
+                            height: isDesktop ? 360 : 240,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'صورة النخلة الأصلية على قارعة الطريق في تريم — اضغط للتكبير',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                ..._storyChapters.map(
+                  (chapter) => Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: _buildChapterCard(chapter, isDesktop),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 28),
+              const SocialFollowCard(),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildStoryChapterCard(_StoryChapter chapter, bool isDesktop) {
+  Widget _buildChapterCard(_StoryChapter chapter, bool isDesktop) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(isDesktop ? 28 : 20),
+      padding: EdgeInsets.all(isDesktop ? 26 : 18),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.borderLight),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(8),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -464,15 +481,15 @@ class AboutScreen extends StatelessWidget {
                 child: Icon(
                   chapter.icon,
                   color: AppColors.primaryGreen,
-                  size: 24,
+                  size: 22,
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   chapter.title,
                   style: const TextStyle(
-                    fontSize: 19,
+                    fontSize: 18,
                     fontWeight: FontWeight.w800,
                     color: AppColors.textBlack,
                   ),
@@ -480,93 +497,42 @@ class AboutScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           ...chapter.paragraphs.map(
             (p) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
                 p,
                 style: const TextStyle(
-                  fontSize: 15,
+                  fontSize: 14.5,
                   color: AppColors.textDark,
                   height: 1.75,
                 ),
               ),
             ),
           ),
-          if (chapter.highlightQuote != null) ...[
-            const SizedBox(height: 6),
+          if (chapter.highlightQuote != null)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 color: AppColors.primaryGreenSurface,
                 borderRadius: BorderRadius.circular(12),
                 border: const Border(
-                  right: BorderSide(
-                    color: AppColors.primaryGreen,
-                    width: 4,
-                  ),
+                  right: BorderSide(color: AppColors.primaryGreen, width: 4),
                 ),
               ),
               child: Text(
                 chapter.highlightQuote!,
                 style: const TextStyle(
-                  fontSize: 15,
+                  fontSize: 14.5,
                   fontWeight: FontWeight.bold,
                   color: AppColors.primaryGreenDark,
                   height: 1.6,
                 ),
               ),
             ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPillarCard({
-    required IconData icon,
-    required String title,
-    required String description,
-  }) {
-    return Container(
-      width: 360,
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.primaryGreenSurface,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: AppColors.primaryGreen, size: 28),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textBlack,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            description,
-            style: const TextStyle(
-              fontSize: 14,
-              color: AppColors.textMuted,
-              height: 1.6,
-            ),
-          ),
         ],
       ),
     );

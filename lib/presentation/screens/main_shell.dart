@@ -181,11 +181,6 @@ class _MainShellState extends State<MainShell> {
                     },
                   ),
                   _buildDrawerTile(
-                    icon: Icons.info_outline_rounded,
-                    title: AppStrings.navAbout,
-                    route: '/about',
-                  ),
-                  _buildDrawerTile(
                     icon: Icons.contact_support_outlined,
                     title: AppStrings.navContact,
                     route: '/contact',
