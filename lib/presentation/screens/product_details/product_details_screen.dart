@@ -5,7 +5,7 @@ import '../../../core/constants/app_strings.dart';
 import '../../../data/mock_data/factory_data.dart';
 import '../../../data/models/product_model.dart';
 import '../../../data/services/catalog_service.dart';
-import '../../widgets/enlarged_image_dialog.dart';
+import '../../widgets/pinch_zoom_image.dart';
 import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
 
@@ -153,19 +153,14 @@ class ProductDetailsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 28),
 
-                // Vertical Natural Image Stack (exact numbered order, top to bottom, no 1:1 frame)
+                // Vertical Natural Image Stack (exact numbered order, inline pinch-to-zoom)
                 Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 740),
                     child: Column(
                       children: [
                         for (int i = 0; i < images.length; i++) ...[
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => showEnlargedImageDialog(
-                              context,
-                              imageUrl: images[i],
-                            ),
+                          PinchZoomImage(
                             child: ProductImageView(
                               imageUrl: images[i],
                               width: double.infinity,
@@ -691,60 +686,28 @@ class _ProductGalleryViewerState extends State<_ProductGalleryViewer> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        GestureDetector(
-          onTap: () => showEnlargedImageDialog(context, imageUrl: activeImage),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              height: 390,
-              width: double.infinity,
-              color: const Color(0xFFF6FAF7),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: ProductImageView(
-                      imageUrl: activeImage,
-                      fit: BoxFit.contain,
-                      placeholder: const Center(
-                        child: Icon(
-                          Icons.precision_manufacturing_rounded,
-                          size: 80,
-                          color: AppColors.primaryGreen,
-                        ),
-                      ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            height: 390,
+            width: double.infinity,
+            color: const Color(0xFFF6FAF7),
+            child: PinchZoomImage(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: ProductImageView(
+                  imageUrl: activeImage,
+                  width: double.infinity,
+                  height: double.infinity,
+                  fit: BoxFit.contain,
+                  placeholder: const Center(
+                    child: Icon(
+                      Icons.precision_manufacturing_rounded,
+                      size: 80,
+                      color: AppColors.primaryGreen,
                     ),
                   ),
-                  Positioned(
-                    bottom: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withAlpha(165),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.open_in_full_rounded,
-                              color: Colors.white, size: 15),
-                          SizedBox(width: 6),
-                          Text(
-                            'تكبير الصورة',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
