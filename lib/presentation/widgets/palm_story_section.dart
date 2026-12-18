@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
+import 'enlarged_image_dialog.dart';
 import 'social_links_bar.dart';
 
 class _StoryChapter {
@@ -127,67 +128,10 @@ class _PalmStorySectionState extends State<PalmStorySection> {
     String assetPath,
     String caption,
   ) {
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.black87,
-      builder: (ctx) {
-        final size = MediaQuery.of(ctx).size;
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: Container(
-                  color: Colors.white,
-                  width: (size.width * 0.94).clamp(280.0, 1100.0),
-                  height: (size.height * 0.86).clamp(280.0, 920.0),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Image.asset(
-                            assetPath,
-                            width: double.infinity,
-                            height: double.infinity,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                        child: Text(
-                          caption,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textBlack,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 10,
-                left: 10,
-                child: CircleAvatar(
-                  backgroundColor: Colors.black.withAlpha(190),
-                  child: IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.white),
-                    onPressed: () => Navigator.of(ctx).pop(),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+    showEnlargedImageDialog(
+      context,
+      imageUrl: assetPath,
+      caption: caption,
     );
   }
 

@@ -5,6 +5,7 @@ import '../../../core/constants/app_strings.dart';
 import '../../../data/mock_data/factory_data.dart';
 import '../../../data/models/product_model.dart';
 import '../../../data/services/catalog_service.dart';
+import '../../widgets/enlarged_image_dialog.dart';
 import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
 
@@ -176,8 +177,10 @@ class ProductDetailsScreen extends StatelessWidget {
                               ),
                               clipBehavior: Clip.antiAlias,
                               child: InkWell(
-                                onTap: () =>
-                                    _openImageZoomDialog(context, images[i]),
+                                onTap: () => showEnlargedImageDialog(
+                                  context,
+                                  imageUrl: images[i],
+                                ),
                                 child: ProductImageView(
                                   imageUrl: images[i],
                                   fit: BoxFit.contain,
@@ -682,51 +685,6 @@ List<String> _collectProductImages(ProductModel product) {
   return result;
 }
 
-void _openImageZoomDialog(BuildContext context, String imageUrl) {
-  showDialog<void>(
-    context: context,
-    barrierColor: Colors.black87,
-    builder: (ctx) {
-      final size = MediaQuery.of(ctx).size;
-      return Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                color: Colors.white,
-                width: (size.width * 0.94).clamp(280.0, 1120.0),
-                height: (size.height * 0.88).clamp(280.0, 960.0),
-                padding: const EdgeInsets.all(6),
-                child: ProductImageView(
-                  imageUrl: imageUrl,
-                  width: double.infinity,
-                  height: double.infinity,
-                  fit: BoxFit.contain,
-                ),
-              ),
-            ),
-            Positioned(
-              top: 10,
-              left: 10,
-              child: CircleAvatar(
-                backgroundColor: Colors.black.withAlpha(190),
-                child: IconButton(
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
-                  onPressed: () => Navigator.of(ctx).pop(),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
 class _ProductGalleryViewer extends StatefulWidget {
   final ProductModel product;
 
@@ -750,7 +708,7 @@ class _ProductGalleryViewerState extends State<_ProductGalleryViewer> {
       mainAxisSize: MainAxisSize.min,
       children: [
         GestureDetector(
-          onTap: () => _openImageZoomDialog(context, activeImage),
+          onTap: () => showEnlargedImageDialog(context, imageUrl: activeImage),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
             child: Container(
@@ -787,11 +745,11 @@ class _ProductGalleryViewerState extends State<_ProductGalleryViewer> {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.zoom_in_rounded,
-                              color: Colors.white, size: 16),
-                          SizedBox(width: 4),
+                          Icon(Icons.open_in_full_rounded,
+                              color: Colors.white, size: 15),
+                          SizedBox(width: 6),
                           Text(
-                            'اضغط للتكبير',
+                            'تكبير الصورة',
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 11.5,

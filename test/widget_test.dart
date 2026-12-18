@@ -124,6 +124,13 @@ void main() {
     await tester.pump();
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.byType(InteractiveViewer), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Inline palm story section expands cleanly on desktop and mobile',
