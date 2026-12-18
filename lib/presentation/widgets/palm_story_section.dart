@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
-import 'pinch_zoom_image.dart';
 import 'social_links_bar.dart';
+import 'studio_image_viewer.dart';
 
 class _StoryChapter {
   final String title;
@@ -127,31 +127,39 @@ class _PalmStorySectionState extends State<PalmStorySection> {
   Widget build(BuildContext context) {
     final isDesktop = widget.isDesktop;
 
-    final Widget palmImageCard = ClipRRect(
+    final Widget palmImageCard = InkWell(
+      onTap: () => openStudioImageViewer(
+        context,
+        images: const [
+          AppAssets.originalPalmStory,
+          AppAssets.originalPalmPhoto,
+        ],
+        initialIndex: 0,
+      ),
       borderRadius: BorderRadius.circular(20),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.borderLight),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(18),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Stack(
-          children: [
-            PinchZoomImage(
-              child: Image.asset(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.borderLight),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withAlpha(18),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Image.asset(
                 AppAssets.originalPalmStory,
                 height: isDesktop ? 360 : 230,
                 width: double.infinity,
                 fit: BoxFit.contain,
               ),
-            ),
               Positioned(
                 bottom: 14,
                 right: 14,
@@ -213,7 +221,8 @@ class _PalmStorySectionState extends State<PalmStorySection> {
             ],
           ),
         ),
-      );
+      ),
+    );
 
     final Widget storyCopy = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,37 +344,46 @@ class _PalmStorySectionState extends State<PalmStorySection> {
                     ),
               if (_isExpanded) ...[
                 const SizedBox(height: 36),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppColors.borderLight),
+                InkWell(
+                  onTap: () => openStudioImageViewer(
+                    context,
+                    images: const [
+                      AppAssets.originalPalmStory,
+                      AppAssets.originalPalmPhoto,
+                    ],
+                    initialIndex: 1,
                   ),
-                  child: Column(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: PinchZoomImage(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.borderLight),
+                    ),
+                    child: Column(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
                           child: Image.asset(
                             AppAssets.originalPalmPhoto,
                             height: isDesktop ? 360 : 240,
                             fit: BoxFit.contain,
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'صورة النخلة الأصلية على قارعة الطريق في تريم',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textMuted,
+                        const SizedBox(height: 10),
+                        const Text(
+                          'صورة النخلة الأصلية على قارعة الطريق في تريم',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textMuted,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),

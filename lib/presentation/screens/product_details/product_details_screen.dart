@@ -5,9 +5,9 @@ import '../../../core/constants/app_strings.dart';
 import '../../../data/mock_data/factory_data.dart';
 import '../../../data/models/product_model.dart';
 import '../../../data/services/catalog_service.dart';
-import '../../widgets/pinch_zoom_image.dart';
 import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
+import '../../widgets/studio_image_viewer.dart';
 
 class ProductDetailsScreen extends StatelessWidget {
   final String productId;
@@ -153,14 +153,20 @@ class ProductDetailsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 28),
 
-                // Vertical Natural Image Stack (exact numbered order, inline pinch-to-zoom)
+                // Vertical Natural Image Stack (tap opens frameless mobile-studio Pinch-to-Zoom)
                 Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 740),
                     child: Column(
                       children: [
                         for (int i = 0; i < images.length; i++) ...[
-                          PinchZoomImage(
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => openStudioImageViewer(
+                              context,
+                              images: images,
+                              initialIndex: i,
+                            ),
                             child: ProductImageView(
                               imageUrl: images[i],
                               width: double.infinity,
@@ -686,26 +692,30 @@ class _ProductGalleryViewerState extends State<_ProductGalleryViewer> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            height: 390,
-            width: double.infinity,
-            color: const Color(0xFFF6FAF7),
-            child: PinchZoomImage(
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: ProductImageView(
-                  imageUrl: activeImage,
-                  width: double.infinity,
-                  height: double.infinity,
-                  fit: BoxFit.contain,
-                  placeholder: const Center(
-                    child: Icon(
-                      Icons.precision_manufacturing_rounded,
-                      size: 80,
-                      color: AppColors.primaryGreen,
-                    ),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => openStudioImageViewer(
+            context,
+            images: images,
+            initialIndex: activeIndex,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              height: 390,
+              width: double.infinity,
+              color: const Color(0xFFF6FAF7),
+              padding: const EdgeInsets.all(8),
+              child: ProductImageView(
+                imageUrl: activeImage,
+                width: double.infinity,
+                height: double.infinity,
+                fit: BoxFit.contain,
+                placeholder: const Center(
+                  child: Icon(
+                    Icons.precision_manufacturing_rounded,
+                    size: 80,
+                    color: AppColors.primaryGreen,
                   ),
                 ),
               ),

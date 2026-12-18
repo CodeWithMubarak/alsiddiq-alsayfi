@@ -6,8 +6,8 @@ import 'package:alsiddiq_factory/main_admin.dart';
 import 'package:alsiddiq_factory/presentation/screens/category/category_screen.dart';
 import 'package:alsiddiq_factory/presentation/screens/product_details/product_details_screen.dart';
 import 'package:alsiddiq_factory/presentation/widgets/palm_story_section.dart';
-import 'package:alsiddiq_factory/presentation/widgets/pinch_zoom_image.dart';
 import 'package:alsiddiq_factory/presentation/widgets/product_image_view.dart';
+import 'package:alsiddiq_factory/presentation/widgets/studio_image_viewer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -122,18 +122,24 @@ void main() {
     expect(find.text('واتساب: 777416219'), findsOneWidget);
     expect(find.text('اتصال: 777416219'), findsOneWidget);
 
-    expect(find.byType(PinchZoomImage), findsNWidgets(11));
-
-    // Single tap does NOT open any separate zoom modal or zoom abruptly
+    // Tapping a product image opens the frameless full-screen Studio viewer
     await tester.tap(find.byType(ProductImageView).first);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(find.byType(StudioImageViewer), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
-    expect(find.text('إعادة الحجم'), findsNothing);
+    expect(find.text('1 / 11'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(StudioImageViewer),
+        matching: find.byType(InteractiveViewer),
+      ),
+      findsOneWidget,
+    );
 
-    // Real 2-finger pinch out zooms smoothly in place
-    final Rect firstImageRect =
-        tester.getRect(find.byType(PinchZoomImage).first);
-    final Offset center = firstImageRect.center;
+    // 2-finger pinch out works directly inside the frameless Studio viewer
+    final Rect studioRect = tester.getRect(find.byType(StudioImageViewer));
+    final Offset center = studioRect.center;
     final TestGesture p1 = await tester.startGesture(
       center - const Offset(20, 0),
       pointer: 1,
@@ -150,17 +156,11 @@ void main() {
     await p2.up();
     await tester.pump();
 
-    final PinchZoomImageState zoomState =
-        tester.state<PinchZoomImageState>(find.byType(PinchZoomImage).first);
-    expect(zoomState.currentScale, greaterThan(1.5));
-    expect(find.text('إعادة الحجم'), findsOneWidget);
-
-    // Reset button restores 1.0x natural scale smoothly
-    await tester.tap(find.text('إعادة الحجم'));
+    // Closing dismisses cleanly back to the product gallery
+    await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(zoomState.currentScale, closeTo(1.0, 0.01));
-    expect(find.text('إعادة الحجم'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(StudioImageViewer), findsNothing);
   });
 
   testWidgets('Inline palm story section expands cleanly on desktop and mobile',

@@ -4,7 +4,6 @@ import '../../../core/constants/app_strings.dart';
 import '../../../data/mock_data/factory_data.dart';
 import '../../../data/models/product_model.dart';
 import '../../../data/services/catalog_service.dart';
-import '../../widgets/pinch_zoom_image.dart';
 import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
 
@@ -378,20 +377,18 @@ class CategoryScreen extends StatelessWidget {
                   ),
                 ),
 
-                // Main Image as-is (inline pinch-to-zoom)
-                PinchZoomImage(
-                  child: ProductImageView(
-                    imageUrl: product.imageUrl,
-                    width: double.infinity,
-                    fit: BoxFit.fitWidth,
-                    placeholder: Container(
-                      height: 240,
-                      color: AppColors.backgroundSoft,
-                      child: const Icon(
-                        Icons.precision_manufacturing_rounded,
-                        size: 48,
-                        color: AppColors.primaryGreen,
-                      ),
+                // Main Image as-is (no 1:1 inner frame)
+                ProductImageView(
+                  imageUrl: product.imageUrl,
+                  width: double.infinity,
+                  fit: BoxFit.fitWidth,
+                  placeholder: Container(
+                    height: 240,
+                    color: AppColors.backgroundSoft,
+                    child: const Icon(
+                      Icons.precision_manufacturing_rounded,
+                      size: 48,
+                      color: AppColors.primaryGreen,
                     ),
                   ),
                 ),
@@ -485,19 +482,17 @@ class CategoryScreen extends StatelessWidget {
                       children: [
                         Padding(
                           padding: const EdgeInsets.all(6),
-                          child: PinchZoomImage(
-                            child: ProductImageView(
-                              imageUrl: product.imageUrl,
-                              width: double.infinity,
-                              height: double.infinity,
-                              fit: BoxFit.contain,
-                              placeholder: Container(
-                                color: AppColors.backgroundSoft,
-                                child: const Icon(
-                                  Icons.precision_manufacturing_rounded,
-                                  size: 48,
-                                  color: AppColors.primaryGreen,
-                                ),
+                          child: ProductImageView(
+                            imageUrl: product.imageUrl,
+                            width: double.infinity,
+                            height: double.infinity,
+                            fit: BoxFit.contain,
+                            placeholder: Container(
+                              color: AppColors.backgroundSoft,
+                              child: const Icon(
+                                Icons.precision_manufacturing_rounded,
+                                size: 48,
+                                color: AppColors.primaryGreen,
                               ),
                             ),
                           ),
