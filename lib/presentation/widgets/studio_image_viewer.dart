@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'product_image_view.dart';
 
 /// Opens a frameless full-screen mobile-studio photo viewer with ultra-crisp
-/// high-resolution rendering, smooth 2-finger pinch-to-zoom (up to 6.0x),
+/// 4K high-resolution rendering, smooth 2-finger pinch-to-zoom (up to 8.0x),
 /// panning in all directions, double-tap toggle zoom, and swipe navigation.
 void openStudioImageViewer(
   BuildContext context, {
@@ -170,11 +170,11 @@ class _StudioZoomPage extends StatefulWidget {
 
 class _StudioZoomPageState extends State<_StudioZoomPage>
     with SingleTickerProviderStateMixin {
-  /// Oversample factor lays the image out at 2.5x larger logical pixels so
-  /// CanvasKit/Skia rasterizes and samples full 2K native resolution when zoomed.
-  static const double _oversample = 2.5;
+  /// Oversample factor lays the image out at 3.5x larger logical pixels so
+  /// CanvasKit/Skia rasterizes and samples full 4K native resolution when zoomed.
+  static const double _oversample = 3.5;
   static const double _baseScale = 1.0 / _oversample;
-  static const double _maxVisualScale = 6.0;
+  static const double _maxVisualScale = 8.0;
 
   late final TransformationController _transformController;
   late final AnimationController _animController;
