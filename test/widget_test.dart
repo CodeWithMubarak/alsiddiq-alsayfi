@@ -134,10 +134,12 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(Dialog),
-        matching: find.byType(BackdropFilter),
+        matching: find.byType(AspectRatio),
       ),
       findsOneWidget,
     );
+    expect(find.byIcon(Icons.zoom_in_rounded), findsNothing);
+    expect(find.byIcon(Icons.zoom_out_rounded), findsNothing);
   });
 
   testWidgets('Inline palm story section expands cleanly on desktop and mobile',
