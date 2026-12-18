@@ -87,7 +87,9 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(find.text('مكيف ثلث جدار طين'), findsOneWidget);
     expect(find.text('مكيف ثلث طين'), findsOneWidget);
+    expect(find.text('كافة صور المنتج او الاستفسار'), findsOneWidget);
 
     tester.view.physicalSize = const Size(375, 812);
     await tester.pumpWidget(

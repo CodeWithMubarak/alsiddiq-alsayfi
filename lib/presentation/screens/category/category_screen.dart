@@ -199,32 +199,45 @@ class CategoryScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: double.infinity,
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 12,
-                        runSpacing: 6,
-                        children: [
-                          Text(
-                            'منتجات القسم (${products.length})',
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textBlack,
-                            ),
+                    if (categoryId == 'air_conditioners')
+                      const Center(
+                        child: Text(
+                          'مكيف ثلث جدار طين',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.textBlack,
                           ),
-                          Text(
-                            'عرض جميع منتجات ${category.title}',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textMuted,
+                        ),
+                      )
+                    else
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          runSpacing: 6,
+                          children: [
+                            Text(
+                              'منتجات القسم (${products.length})',
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textBlack,
+                              ),
                             ),
-                          ),
-                        ],
+                            Text(
+                              'عرض جميع منتجات ${category.title}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
                     const SizedBox(height: 24),
 
                     // Products Grid
@@ -472,7 +485,7 @@ class CategoryScreen extends StatelessWidget {
                           ),
                           label: Text(
                             isGalleryOnly
-                                ? 'عرض الصور والاستفسار (${product.galleryImages.length})'
+                                ? 'كافة صور المنتج او الاستفسار'
                                 : AppStrings.viewProductDetails,
                             style: const TextStyle(fontSize: 13),
                           ),
