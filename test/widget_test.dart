@@ -48,6 +48,7 @@ void main() {
       find.text('مكيف صحراوي كبير للمساحات الكبيرة (جامبو)'),
       findsOneWidget,
     );
+    expect(find.text('عرض كافة صور المنتج او الاستفسار'), findsWidgets);
 
     tester.view.physicalSize = const Size(375, 812);
     await tester.pump();
@@ -55,6 +56,7 @@ void main() {
       find.text('مكيف صحراوي كبير للمساحات الكبيرة (جامبو)'),
       findsOneWidget,
     );
+    expect(find.text('عرض كافة صور المنتج او الاستفسار'), findsWidgets);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -101,7 +103,7 @@ void main() {
     expect(find.text('مناسب للتركيب على جدار طين'), findsOneWidget);
     expect(find.text('دفع هواء قوي وتبريد فعّال'), findsOneWidget);
     expect(find.text('صناعة محلية بجودة موثوقة'), findsOneWidget);
-    expect(find.text('عرض كافة صور المنتج او الاستفسار'), findsOneWidget);
+    expect(find.text('عرض كافة صور المنتج او الاستفسار'), findsWidgets);
 
     tester.view.physicalSize = const Size(375, 812);
     await tester.pump();

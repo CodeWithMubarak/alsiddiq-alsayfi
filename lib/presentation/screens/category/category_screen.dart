@@ -327,8 +327,29 @@ class CategoryScreen extends StatelessWidget {
     ProductModel product, {
     bool fillRowHeight = false,
   }) {
-    final bool isGalleryOnly =
-        product.shortDescription.trim().isEmpty && product.specifications.isEmpty;
+    final bool isThulthClay = product.id == 'ac_thulth_clay';
+    final String cardTitle = isThulthClay ? 'مكيف ثلث جدار طين' : product.name;
+    final String cardDescription = isThulthClay
+        ? 'مكيف صحراوي بحجم ثلث، مناسب لجدار الطين ويوفر تبريدًا قويًا للمساحات الواسعة.'
+        : (product.shortDescription.trim().isNotEmpty
+            ? product.shortDescription.trim()
+            : product.detailedDescription.trim());
+    final List<String> cardHighlights = isThulthClay
+        ? const [
+            'مناسب للتركيب على جدار طين',
+            'دفع هواء قوي وتبريد فعّال',
+            'صناعة محلية بجودة موثوقة',
+          ]
+        : (product.specifications.isNotEmpty
+            ? product.specifications.entries
+                .take(3)
+                .map((e) => '${e.key}: ${e.value}')
+                .toList()
+            : [
+                if (product.badge.trim().isNotEmpty) product.badge.trim(),
+                if (product.code.trim().isNotEmpty)
+                  'رمز المنتج: ${product.code.trim()}',
+              ]);
 
     return Material(
       color: Colors.white,
@@ -351,70 +372,67 @@ class CategoryScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (isGalleryOnly) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF0F8F3),
-                    border: Border(
-                      bottom: BorderSide(color: AppColors.borderLight),
-                    ),
-                  ),
-                  child: Text(
-                    categoryId == 'air_conditioners'
-                        ? 'مكيف ثلث جدار طين'
-                        : product.name,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primaryGreenDark,
-                    ),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF0F8F3),
+                  border: Border(
+                    bottom: BorderSide(color: AppColors.borderLight),
                   ),
                 ),
-
-                // Main Image as-is (no 1:1 inner frame)
-                ProductImageView(
-                  imageUrl: product.imageUrl,
-                  width: double.infinity,
-                  fit: BoxFit.fitWidth,
-                  placeholder: Container(
-                    height: 240,
-                    color: AppColors.backgroundSoft,
-                    child: const Icon(
-                      Icons.precision_manufacturing_rounded,
-                      size: 48,
-                      color: AppColors.primaryGreen,
-                    ),
+                child: Text(
+                  cardTitle,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primaryGreenDark,
                   ),
                 ),
-                const SizedBox(height: 14),
+              ),
 
-                // Highlight Description & Checkmarks under main image
+              // Main Image as-is (Thulth Clay template across all products)
+              ProductImageView(
+                imageUrl: product.imageUrl,
+                width: double.infinity,
+                fit: BoxFit.fitWidth,
+                placeholder: Container(
+                  height: 240,
+                  color: AppColors.backgroundSoft,
+                  child: const Icon(
+                    Icons.precision_manufacturing_rounded,
+                    size: 48,
+                    color: AppColors.primaryGreen,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Highlight Description & Checkmarks under main image
+              if (cardDescription.isNotEmpty || cardHighlights.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'مكيف صحراوي بحجم ثلث، مناسب لجدار الطين ويوفر تبريدًا قويًا للمساحات الواسعة.',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textBlack,
-                          height: 1.6,
+                      if (cardDescription.isNotEmpty)
+                        Text(
+                          cardDescription,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textBlack,
+                            height: 1.6,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      ...[
-                        'مناسب للتركيب على جدار طين',
-                        'دفع هواء قوي وتبريد فعّال',
-                        'صناعة محلية بجودة موثوقة',
-                      ].map(
+                      if (cardDescription.isNotEmpty &&
+                          cardHighlights.isNotEmpty)
+                        const SizedBox(height: 10),
+                      ...cardHighlights.map(
                         (item) => Padding(
                           padding: const EdgeInsets.only(bottom: 6),
                           child: Row(
@@ -445,211 +463,35 @@ class CategoryScreen extends StatelessWidget {
                   ),
                 ),
 
-                const SizedBox(height: 6),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () => onNavigate('/product/${product.id}'),
-                      icon: const Icon(Icons.photo_library_outlined, size: 16),
-                      label: const Text(
-                        'عرض كافة صور المنتج او الاستفسار',
-                        style: TextStyle(fontSize: 13),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryGreenSurface,
-                        foregroundColor: AppColors.primaryGreen,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: const BorderSide(
-                          color: AppColors.primaryGreen,
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ] else ...[
-                // Image with Code badge
-                SizedBox(
-                  height: 210,
+              if (fillRowHeight) const Spacer(),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                child: SizedBox(
                   width: double.infinity,
-                  child: Container(
-                    color: const Color(0xFFF6FAF7),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: ProductImageView(
-                            imageUrl: product.imageUrl,
-                            width: double.infinity,
-                            height: double.infinity,
-                            fit: BoxFit.contain,
-                            placeholder: Container(
-                              color: AppColors.backgroundSoft,
-                              child: const Icon(
-                                Icons.precision_manufacturing_rounded,
-                                size: 48,
-                                color: AppColors.primaryGreen,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (product.code.isNotEmpty)
-                          Positioned(
-                            top: 10,
-                            right: 10,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppColors.textBlack.withAlpha(200),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                product.code,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (product.badge.isNotEmpty)
-                          Positioned(
-                            top: 10,
-                            left: 10,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppColors.primaryGreen,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                product.badge,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+                  child: ElevatedButton.icon(
+                    onPressed: () => onNavigate('/product/${product.id}'),
+                    icon: const Icon(Icons.photo_library_outlined, size: 16),
+                    label: const Text(
+                      'عرض كافة صور المنتج او الاستفسار',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryGreenSurface,
+                      foregroundColor: AppColors.primaryGreen,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      side: const BorderSide(
+                        color: AppColors.primaryGreen,
+                        width: 1,
+                      ),
                     ),
                   ),
                 ),
-
-                // Details Section
-                if (fillRowHeight)
-                  Expanded(
-                    child: _buildStandardCardDetails(product),
-                  )
-                else
-                  _buildStandardCardDetails(product),
-              ],
+              ),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildStandardCardDetails(ProductModel product) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                product.name,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textBlack,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (product.shortDescription.trim().isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  product.shortDescription,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textMuted,
-                    height: 1.4,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-              if (product.specifications.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                ...product.specifications.entries.take(2).map(
-                      (entry) => Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.check_circle_outline_rounded,
-                              size: 14,
-                              color: AppColors.primaryGreen,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                '${entry.key}: ${entry.value}',
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  color: AppColors.textDark,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Action Button
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () => onNavigate('/product/${product.id}'),
-              icon: const Icon(Icons.info_outline_rounded, size: 16),
-              label: const Text(
-                AppStrings.viewProductDetails,
-                style: TextStyle(fontSize: 13),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGreenSurface,
-                foregroundColor: AppColors.primaryGreen,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                side: const BorderSide(
-                  color: AppColors.primaryGreen,
-                  width: 1,
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
