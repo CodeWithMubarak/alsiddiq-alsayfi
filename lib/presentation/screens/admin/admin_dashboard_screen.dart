@@ -1238,8 +1238,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     final imageCtrl = TextEditingController(
       text: mainImage.startsWith('data:image') ? '' : mainImage,
     );
+    final List<String> extraGallery = List<String>.from(
+      (product?.galleryImages ?? const []).where(
+        (g) => g.trim().isNotEmpty && g.trim() != mainImage.trim(),
+      ),
+    );
+    final extraUrlCtrl = TextEditingController();
     bool isUploading = false;
+    bool isUploadingExtra = false;
     bool isSaving = false;
+
+    int embeddedCharsCount() {
+      int total = mainImage.startsWith('data:image') ? mainImage.length : 0;
+      for (final item in extraGallery) {
+        if (item.startsWith('data:image')) {
+          total += item.length;
+        }
+      }
+      return total;
+    }
 
     String selectedCategory = product?.categoryId ??
         (_catalog.categories.isNotEmpty
@@ -1334,10 +1351,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
 
                   _buildImageUploadSection(
                     dialogContext: ctx,
-                    title: 'صورة المنتج (إرفاق من الجوال أو رابط)',
+                    title: 'الصورة الرئيسية للمنتج (تظهر أولاً في البطاقة)',
                     currentUrl: mainImage,
                     urlCtrl: imageCtrl,
                     isUploading: isUploading,
+                    maxBase64Chars: 170000,
                     setUploading: (v) => setDialogState(() => isUploading = v),
                     onImagePicked: (newUrl) {
                       setDialogState(() {
@@ -1349,6 +1367,280 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     onManualChanged: () {
                       setDialogState(() => mainImage = imageCtrl.text.trim());
                     },
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Introductory / Catalog Gallery Photos (shown vertically like Thulth Clay)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.borderLight),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'الصور التعريفية الإضافية للمنتج',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'تظهر متتابعة أسفل الصورة الرئيسية مثل قسم مكيف ثلث جدار طين (${extraGallery.length} صور)',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              onPressed: isUploadingExtra
+                                  ? null
+                                  : () async {
+                                      final int remainingBudget =
+                                          860000 - embeddedCharsCount();
+                                      if (remainingBudget < 45000) {
+                                        _showStatusSnack(
+                                          'وصلت الصور المرفقة للحد الأقصى للمزامنة السحابية؛ يمكنك إضافة المزيد عبر رابط الصورة بالأسفل.',
+                                          isError: true,
+                                        );
+                                        return;
+                                      }
+                                      setDialogState(
+                                          () => isUploadingExtra = true);
+                                      try {
+                                        final int perImageCap = remainingBudget
+                                            .clamp(45000, 110000);
+                                        final picked = await ImageUploadHelper
+                                            .pickAndEncodeImage(
+                                          maxBase64Chars: perImageCap,
+                                        );
+                                        if (!ctx.mounted) return;
+                                        if (picked != null) {
+                                          setDialogState(() {
+                                            extraGallery.add(picked);
+                                          });
+                                          _showStatusSnack(
+                                            'تمت إضافة الصورة التعريفية بنجاح',
+                                          );
+                                        }
+                                      } catch (e) {
+                                        _showStatusSnack(
+                                          e.toString(),
+                                          isError: true,
+                                        );
+                                      } finally {
+                                        if (ctx.mounted) {
+                                          setDialogState(
+                                              () => isUploadingExtra = false);
+                                        }
+                                      }
+                                    },
+                              icon: isUploadingExtra
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.add_photo_alternate_outlined,
+                                      size: 16,
+                                    ),
+                              label: Text(
+                                isUploadingExtra
+                                    ? 'جاري الرفع...'
+                                    : 'إضافة صورة تعريفية',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primaryGreen,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 10,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: extraUrlCtrl,
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  labelText: 'أو أضف رابط / مسار صورة تعريفية',
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton(
+                              onPressed: () {
+                                final url = extraUrlCtrl.text.trim();
+                                if (url.isEmpty) return;
+                                setDialogState(() {
+                                  extraGallery.add(url);
+                                  extraUrlCtrl.clear();
+                                });
+                              },
+                              child: const Text('إدراج'),
+                            ),
+                          ],
+                        ),
+                        if (extraGallery.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: List.generate(extraGallery.length, (i) {
+                              return Container(
+                                width: 88,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border:
+                                      Border.all(color: AppColors.borderLight),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Stack(
+                                      children: [
+                                        ClipRRect(
+                                          borderRadius:
+                                              const BorderRadius.vertical(
+                                            top: Radius.circular(9),
+                                          ),
+                                          child: SizedBox(
+                                            width: 88,
+                                            height: 74,
+                                            child: ProductImageView(
+                                              imageUrl: extraGallery[i],
+                                              fit: BoxFit.contain,
+                                            ),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          top: 3,
+                                          right: 3,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 5,
+                                              vertical: 1,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  Colors.black.withAlpha(160),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              '${i + 1}',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          top: 3,
+                                          left: 3,
+                                          child: InkWell(
+                                            onTap: () => setDialogState(() =>
+                                                extraGallery.removeAt(i)),
+                                            child: Container(
+                                              padding: const EdgeInsets.all(2),
+                                              decoration: const BoxDecoration(
+                                                color: Color(0xFFDC2626),
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(
+                                                Icons.close_rounded,
+                                                size: 13,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceEvenly,
+                                      children: [
+                                        InkWell(
+                                          onTap: i > 0
+                                              ? () => setDialogState(() {
+                                                    final item = extraGallery
+                                                        .removeAt(i);
+                                                    extraGallery.insert(
+                                                        i - 1, item);
+                                                  })
+                                              : null,
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(4),
+                                            child: Icon(
+                                              Icons.arrow_forward_ios_rounded,
+                                              size: 12,
+                                              color: i > 0
+                                                  ? AppColors.primaryGreen
+                                                  : Colors.grey.shade300,
+                                            ),
+                                          ),
+                                        ),
+                                        InkWell(
+                                          onTap: i < extraGallery.length - 1
+                                              ? () => setDialogState(() {
+                                                    final item = extraGallery
+                                                        .removeAt(i);
+                                                    extraGallery.insert(
+                                                        i + 1, item);
+                                                  })
+                                              : null,
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(4),
+                                            child: Icon(
+                                              Icons.arrow_back_ios_new_rounded,
+                                              size: 12,
+                                              color: i < extraGallery.length - 1
+                                                  ? AppColors.primaryGreen
+                                                  : Colors.grey.shade300,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
 
@@ -1385,11 +1677,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                           : 'assets/images/ac_side.png';
                       final preservedGallery = <String>[
                         effectiveImage,
-                        if (product != null)
-                          ...product.galleryImages.where(
-                            (g) =>
-                                g != product.imageUrl && g != effectiveImage,
-                          ),
+                        ...extraGallery
+                            .map((g) => g.trim())
+                            .where((g) => g.isNotEmpty && g != effectiveImage),
                       ];
 
                       final updated = ProductModel(

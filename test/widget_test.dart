@@ -232,5 +232,7 @@ void main() {
     await tester.tap(find.text('إضافة منتج جديد'));
     await tester.pump();
     expect(find.text('إرفاق صورة من الجوال / الاستوديو'), findsOneWidget);
+    expect(find.text('الصور التعريفية الإضافية للمنتج'), findsOneWidget);
+    expect(find.text('إضافة صورة تعريفية'), findsOneWidget);
   });
 }
