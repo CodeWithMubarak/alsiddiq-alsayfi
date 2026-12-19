@@ -94,6 +94,176 @@ class CatalogService extends ChangeNotifier {
   }
 
   bool _cloudReady = false;
+  static const String _chunkPrefix = 'fs_media://';
+  static const int _maxInlineMediaChars = 520000;
+  final Map<String, String> _resolvedMediaCache = <String, String>{};
+
+  int _stableHash(String input) {
+    int hash = 0x811c9dc5;
+    for (int i = 0; i < input.length; i++) {
+      hash ^= input.codeUnitAt(i);
+      hash = (hash * 0x01000193) & 0x7fffffff;
+    }
+    return hash;
+  }
+
+  String _chunkIdForData(String dataUri) {
+    return 'c_${_stableHash(dataUri).toRadixString(16)}_${dataUri.length}';
+  }
+
+  String _resolveTokenSync(String productId, String raw) {
+    if (!raw.startsWith(_chunkPrefix)) return raw;
+    final chunkId = raw.substring(_chunkPrefix.length);
+    return _resolvedMediaCache['$productId/$chunkId'] ?? '';
+  }
+
+  ProductModel _hydrateProductSync(ProductModel p) {
+    final resolvedMain = p.imageUrl.startsWith(_chunkPrefix)
+        ? (_resolveTokenSync(p.id, p.imageUrl).isNotEmpty
+            ? _resolveTokenSync(p.id, p.imageUrl)
+            : p.imageUrl)
+        : p.imageUrl;
+    final resolvedGallery = p.galleryImages.map((g) {
+      if (!g.startsWith(_chunkPrefix)) return g;
+      final cached = _resolveTokenSync(p.id, g);
+      return cached.isNotEmpty ? cached : g;
+    }).toList();
+    return ProductModel(
+      id: p.id,
+      categoryId: p.categoryId,
+      name: p.name,
+      code: p.code,
+      shortDescription: p.shortDescription,
+      detailedDescription: p.detailedDescription,
+      imageUrl: resolvedMain,
+      galleryImages: resolvedGallery,
+      specifications: p.specifications,
+      isFeatured: p.isFeatured,
+      badge: p.badge,
+    );
+  }
+
+  Future<void> _hydrateProductsAsync(List<ProductModel> rawList) async {
+    bool anyFetched = false;
+    for (final p in rawList) {
+      final tokens = <String>{
+        if (p.imageUrl.startsWith(_chunkPrefix))
+          p.imageUrl.substring(_chunkPrefix.length),
+        ...p.galleryImages
+            .where((g) => g.startsWith(_chunkPrefix))
+            .map((g) => g.substring(_chunkPrefix.length)),
+      };
+      final missing = tokens
+          .where((id) => !_resolvedMediaCache.containsKey('${p.id}/$id'))
+          .toList();
+      if (missing.isEmpty) continue;
+
+      try {
+        final snap = await FirebaseFirestore.instance
+            .collection('products')
+            .doc(p.id)
+            .collection('media_chunks')
+            .get();
+        for (final doc in snap.docs) {
+          final data = doc.data()['data'];
+          if (data is String && data.isNotEmpty) {
+            _resolvedMediaCache['${p.id}/${doc.id}'] = data;
+            anyFetched = true;
+          }
+        }
+      } catch (e) {
+        debugPrint('Firestore media_chunks read error for ${p.id}: $e');
+      }
+    }
+
+    if (anyFetched) {
+      _products = _sortProducts(_products.map(_hydrateProductSync).toList());
+      await _saveToStorage();
+      notifyListeners();
+    }
+  }
+
+  Future<String?> _syncProductWithMedia(
+    ProductModel product, {
+    bool merge = false,
+  }) async {
+    if (Firebase.apps.isEmpty) return null;
+    try {
+      final prodRef =
+          FirebaseFirestore.instance.collection('products').doc(product.id);
+      int inlineChars = 0;
+      final Set<String> usedChunkIds = <String>{};
+      final Map<String, String> chunksToWrite = <String, String>{};
+
+      String encodeField(String value) {
+        if (!value.startsWith('data:image')) return value;
+        if (inlineChars + value.length <= _maxInlineMediaChars) {
+          inlineChars += value.length;
+          return value;
+        }
+        final chunkId = _chunkIdForData(value);
+        usedChunkIds.add(chunkId);
+        chunksToWrite[chunkId] = value;
+        _resolvedMediaCache['${product.id}/$chunkId'] = value;
+        return '$_chunkPrefix$chunkId';
+      }
+
+      final cloudMain = encodeField(product.imageUrl);
+      final cloudGallery = product.galleryImages.map(encodeField).toList();
+
+      // Upload overflow media chunks first so readers never see dangling tokens
+      final chunksCol = prodRef.collection('media_chunks');
+      for (final entry in chunksToWrite.entries) {
+        await chunksCol.doc(entry.key).set({'data': entry.value});
+      }
+
+      // Clean up stale chunks no longer referenced by this product
+      try {
+        final existingChunks = await chunksCol.get();
+        for (final doc in existingChunks.docs) {
+          if (!usedChunkIds.contains(doc.id)) {
+            await doc.reference.delete();
+          }
+        }
+      } catch (_) {}
+
+      final cloudProduct = ProductModel(
+        id: product.id,
+        categoryId: product.categoryId,
+        name: product.name,
+        code: product.code,
+        shortDescription: product.shortDescription,
+        detailedDescription: product.detailedDescription,
+        imageUrl: cloudMain,
+        galleryImages: cloudGallery,
+        specifications: product.specifications,
+        isFeatured: product.isFeatured,
+        badge: product.badge,
+      );
+
+      await prodRef.set(
+        cloudProduct.toMap(),
+        merge ? SetOptions(merge: true) : null,
+      );
+      return null;
+    } catch (e) {
+      debugPrint('Firestore products/${product.id} sync error: $e');
+      return 'تم الحفظ محلياً، ولكن تعذرت المزامنة مع السحابة: $e';
+    }
+  }
+
+  Future<void> _deleteProductMediaChunks(String productId) async {
+    try {
+      final chunks = await FirebaseFirestore.instance
+          .collection('products')
+          .doc(productId)
+          .collection('media_chunks')
+          .get();
+      for (final doc in chunks.docs) {
+        await doc.reference.delete();
+      }
+    } catch (_) {}
+  }
 
   void _initFirestoreSync() async {
     try {
@@ -124,13 +294,13 @@ class CatalogService extends ChangeNotifier {
           .snapshots()
           .listen((snapshot) {
         if (snapshot.docs.isNotEmpty || _cloudReady) {
-          _products = _sortProducts(
-            snapshot.docs
-                .map((doc) => ProductModel.fromMap(doc.data()))
-                .toList(),
-          );
+          final rawList = snapshot.docs
+              .map((doc) => ProductModel.fromMap(doc.data()))
+              .toList();
+          _products = _sortProducts(rawList.map(_hydrateProductSync).toList());
           _saveToStorage();
           notifyListeners();
+          _hydrateProductsAsync(rawList);
         }
       }, onError: (e) {
         debugPrint('Firestore products stream error: $e');
@@ -166,6 +336,10 @@ class CatalogService extends ChangeNotifier {
         await FirebaseFirestore.instance
             .collection('catalog_migrations')
             .doc('ac_thulth_clay_v1')
+            .set({'applied': true});
+        await FirebaseFirestore.instance
+            .collection('catalog_migrations')
+            .doc('ac_thulth_musallah_v1')
             .set({'applied': true});
         debugPrint('Firestore successfully seeded with factory data!');
       } else {
@@ -231,6 +405,23 @@ class CatalogService extends ChangeNotifier {
             thulth.toMap(),
           );
           batch.set(thulthMigRef, {'applied': true});
+          await batch.commit();
+        }
+      }
+
+      final musallahMigRef = FirebaseFirestore.instance
+          .collection('catalog_migrations')
+          .doc('ac_thulth_musallah_v1');
+      final musallahMigSnap = await musallahMigRef.get();
+      if (!musallahMigSnap.exists) {
+        final musallah = FactoryData.getProductById('ac_thulth_musallah');
+        if (musallah != null) {
+          final batch = FirebaseFirestore.instance.batch();
+          batch.set(
+            FirebaseFirestore.instance.collection('products').doc(musallah.id),
+            musallah.toMap(),
+          );
+          batch.set(musallahMigRef, {'applied': true});
           await batch.commit();
         }
       }
@@ -343,6 +534,7 @@ class CatalogService extends ChangeNotifier {
           .doc(categoryId)
           .delete();
       for (final prod in removedProducts) {
+        await _deleteProductMediaChunks(prod.id);
         await FirebaseFirestore.instance
             .collection('products')
             .doc(prod.id)
@@ -416,7 +608,7 @@ class CatalogService extends ChangeNotifier {
     await _saveToStorage();
     notifyListeners();
 
-    return _syncDoc('products', newProduct.id, newProduct.toMap());
+    return _syncProductWithMedia(newProduct);
   }
 
   Future<String?> updateProduct(ProductModel product) async {
@@ -427,7 +619,7 @@ class CatalogService extends ChangeNotifier {
     await _saveToStorage();
     notifyListeners();
 
-    return _syncDoc('products', product.id, product.toMap(), merge: true);
+    return _syncProductWithMedia(product, merge: true);
   }
 
   Future<void> deleteProduct(String productId) async {
@@ -459,6 +651,7 @@ class CatalogService extends ChangeNotifier {
 
       // Sync deletion to Cloud Firestore
       try {
+        await _deleteProductMediaChunks(productId);
         await FirebaseFirestore.instance
             .collection('products')
             .doc(productId)

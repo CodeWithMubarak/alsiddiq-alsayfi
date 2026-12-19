@@ -328,28 +328,37 @@ class CategoryScreen extends StatelessWidget {
     bool fillRowHeight = false,
   }) {
     final bool isThulthClay = product.id == 'ac_thulth_clay';
+    final bool isThulthMusallah = product.id == 'ac_thulth_musallah';
     final String cardTitle = isThulthClay ? 'مكيف ثلث جدار طين' : product.name;
     final String cardDescription = isThulthClay
         ? 'مكيف صحراوي بحجم ثلث، مناسب لجدار الطين ويوفر تبريدًا قويًا للمساحات الواسعة.'
-        : (product.shortDescription.trim().isNotEmpty
-            ? product.shortDescription.trim()
-            : product.detailedDescription.trim());
+        : (isThulthMusallah
+            ? 'مكيف صحراوي بحجم ثلث، مناسب لجدار المسلح والبلك ويوفر تبريدًا قويًا للمساحات الواسعة.'
+            : (product.shortDescription.trim().isNotEmpty
+                ? product.shortDescription.trim()
+                : product.detailedDescription.trim()));
     final List<String> cardHighlights = isThulthClay
         ? const [
             'مناسب للتركيب على جدار طين',
             'دفع هواء قوي وتبريد فعّال',
             'صناعة محلية بجودة موثوقة',
           ]
-        : (product.specifications.isNotEmpty
-            ? product.specifications.entries
-                .take(3)
-                .map((e) => '${e.key}: ${e.value}')
-                .toList()
-            : [
-                if (product.badge.trim().isNotEmpty) product.badge.trim(),
-                if (product.code.trim().isNotEmpty)
-                  'رمز المنتج: ${product.code.trim()}',
-              ]);
+        : (isThulthMusallah
+            ? const [
+                'مناسب للتركيب على جدار مسلح أو بلك',
+                'دفع هواء قوي وتبريد فعّال',
+                'صناعة محلية بجودة موثوقة',
+              ]
+            : (product.specifications.isNotEmpty
+                ? product.specifications.entries
+                    .take(3)
+                    .map((e) => '${e.key}: ${e.value}')
+                    .toList()
+                : [
+                    if (product.badge.trim().isNotEmpty) product.badge.trim(),
+                    if (product.code.trim().isNotEmpty)
+                      'رمز المنتج: ${product.code.trim()}',
+                  ]));
 
     return Material(
       color: Colors.white,

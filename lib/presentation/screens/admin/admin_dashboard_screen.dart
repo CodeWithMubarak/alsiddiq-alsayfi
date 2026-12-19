@@ -1248,16 +1248,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     bool isUploadingExtra = false;
     bool isSaving = false;
 
-    int embeddedCharsCount() {
-      int total = mainImage.startsWith('data:image') ? mainImage.length : 0;
-      for (final item in extraGallery) {
-        if (item.startsWith('data:image')) {
-          total += item.length;
-        }
-      }
-      return total;
-    }
-
     String selectedCategory = product?.categoryId ??
         (_catalog.categories.isNotEmpty
             ? _catalog.categories.first.id
@@ -1412,23 +1402,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                               onPressed: isUploadingExtra
                                   ? null
                                   : () async {
-                                      final int remainingBudget =
-                                          860000 - embeddedCharsCount();
-                                      if (remainingBudget < 45000) {
-                                        _showStatusSnack(
-                                          'وصلت الصور المرفقة للحد الأقصى للمزامنة السحابية؛ يمكنك إضافة المزيد عبر رابط الصورة بالأسفل.',
-                                          isError: true,
-                                        );
-                                        return;
-                                      }
                                       setDialogState(
                                           () => isUploadingExtra = true);
                                       try {
-                                        final int perImageCap = remainingBudget
-                                            .clamp(45000, 110000);
                                         final picked = await ImageUploadHelper
                                             .pickAndEncodeImage(
-                                          maxBase64Chars: perImageCap,
+                                          maxBase64Chars: 135000,
                                         );
                                         if (!ctx.mounted) return;
                                         if (picked != null) {
