@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../data/models/category_model.dart';
 import '../../../data/models/product_model.dart';
+import '../../../data/services/admin_auth_service.dart';
 import '../../../data/services/catalog_service.dart';
 import '../../../data/services/image_upload_helper.dart';
 import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
+import 'admin_login_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final Function(String route) onNavigate;
@@ -49,52 +51,63 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop = ResponsiveLayout.isDesktop(context);
+    return ListenableBuilder(
+      listenable: AdminAuthService.instance,
+      builder: (context, _) {
+        if (!AdminAuthService.instance.isAuthorized) {
+          return AdminLoginScreen(
+            onOpenStorefront: () => widget.onNavigate('/'),
+          );
+        }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F9),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(
-          horizontal: isDesktop ? 48.0 : 16.0,
-          vertical: 24.0,
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1300),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 1. Top Header Bar
-                _buildHeader(context, isDesktop),
+        final isDesktop = ResponsiveLayout.isDesktop(context);
 
-                const SizedBox(height: 24),
+        return Scaffold(
+          backgroundColor: const Color(0xFFF4F6F9),
+          body: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: isDesktop ? 48.0 : 16.0,
+              vertical: 24.0,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1300),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 1. Top Header Bar
+                    _buildHeader(context, isDesktop),
 
-                // 2. Overview Stats Cards
-                _buildStatsGrid(context, isDesktop),
+                    const SizedBox(height: 24),
 
-                const SizedBox(height: 32),
+                    // 2. Overview Stats Cards
+                    _buildStatsGrid(context, isDesktop),
 
-                // 3. Tabs Navigation
-                _buildTabBar(),
+                    const SizedBox(height: 32),
 
-                const SizedBox(height: 24),
+                    // 3. Tabs Navigation
+                    _buildTabBar(),
 
-                // 4. Tab Content
-                AnimatedBuilder(
-                  animation: _tabController,
-                  builder: (context, _) {
-                    return _tabController.index == 0
-                        ? _buildCategoriesSection(isDesktop)
-                        : _buildProductsSection(isDesktop);
-                  },
+                    const SizedBox(height: 24),
+
+                    // 4. Tab Content
+                    AnimatedBuilder(
+                      animation: _tabController,
+                      builder: (context, _) {
+                        return _tabController.index == 0
+                            ? _buildCategoriesSection(isDesktop)
+                            : _buildProductsSection(isDesktop);
+                      },
+                    ),
+
+                    const SizedBox(height: 48),
+                  ],
                 ),
-
-                const SizedBox(height: 48),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -168,6 +181,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => AdminAuthService.instance.signOut(),
+          icon: const Icon(Icons.logout_rounded, size: 17),
+          label: const Text('تسجيل الخروج'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFFDC2626),
+            side: const BorderSide(color: Color(0xFFFCA5A5)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           ),
         ),
       ],
@@ -1721,9 +1744,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           ElevatedButton(
-            onPressed: () {
-              _catalog.deleteCategory(cat.id);
+            onPressed: () async {
               Navigator.pop(ctx);
+              final err = await _catalog.deleteCategory(cat.id);
+              if (err != null) _showStatusSnack(err, isError: true);
             },
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
             child: const Text('نعم، احذف', style: TextStyle(color: Colors.white)),
@@ -1742,9 +1766,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           ElevatedButton(
-            onPressed: () {
-              _catalog.deleteProduct(prod.id);
+            onPressed: () async {
               Navigator.pop(ctx);
+              final err = await _catalog.deleteProduct(prod.id);
+              if (err != null) _showStatusSnack(err, isError: true);
             },
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
             child: const Text('نعم، احذف', style: TextStyle(color: Colors.white)),
@@ -1763,9 +1788,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           ElevatedButton(
-            onPressed: () {
-              _catalog.resetToDefaults();
+            onPressed: () async {
               Navigator.pop(ctx);
+              final err = await _catalog.resetToDefaults();
+              if (err != null) _showStatusSnack(err, isError: true);
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryGreen),
             child: const Text('استعادة الافتراضي', style: TextStyle(color: Colors.white)),

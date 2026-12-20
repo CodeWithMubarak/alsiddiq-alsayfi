@@ -1,0 +1,42 @@
+# Security headers and safe no-cache defaults for SPA entrypoints
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cache-Control: no-cache, no-store, must-revalidate
+
+# Explicitly prevent stale Flutter bootstrap / bundle caching across updates
+/index.html
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/flutter_bootstrap.js
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/flutter.js
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/main.dart.js
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/version.json
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+# Product & catalog assets: 1h cache with revalidation so image updates propagate cleanly
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, must-revalidate
+
+# Flutter CanvasKit engine artifacts
+/canvaskit/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800
+
+# App icons
+/icons/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400

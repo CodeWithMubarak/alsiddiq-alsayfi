@@ -1,16 +1,56 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /categories/{document=**} {
-      allow read: if true;
-      allow write: if true;
+    function isSignedIn() {
+      return request.auth != null;
     }
-    match /products/{document=**} {
-      allow read: if true;
-      allow write: if true;
+
+    // صلاحية مدير موثوقة يتم التحقق منها على مستوى الخادم في Firestore Rules:
+    // 1) Custom Claim صارم من نوع boolean: request.auth.token.admin == true
+    // 2) أو وثيقة admins/{uid} مقفلة تماماً ضد أي كتابة من العميل (role == 'admin' و active == true)
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.get('admin', false) == true ||
+        (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', '') == 'admin' &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('active', false) == true
+        )
+      );
     }
+
+    // 1. التصنيفات الرئيسية: قراءة عامة للزوار، وإضافة/تعديل/حذف للمدير المصرح له فقط
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 2. المنتجات ومقاطع الصور الإضافية: قراءة عامة للزوار، وإضافة/تعديل/حذف للمدير المصرح له فقط
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+
+      match /media_chunks/{chunkId} {
+        allow read: if true;
+        allow create, update, delete: if isAdmin();
+      }
+    }
+
+    // 3. سجل الترحيلات التلقائية: وصول للمدير المصرح له فقط
+    match /catalog_migrations/{migrationId} {
+      allow read, write: if isAdmin();
+    }
+
+    // 4. وثيقة صلاحيات المدراء الموثوقة:
+    // يسمح للمستخدم بقراءة وثيقة حسابه فقط للتحقق في الواجهة، ويُمنع تماماً الإنشاء أو التعديل أو الحذف من أي عميل
+    match /admins/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // 5. منع القراءة والكتابة لأي مجموعات أو مسارات أخرى غير مصرح بها
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }

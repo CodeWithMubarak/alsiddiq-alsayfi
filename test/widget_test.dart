@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:alsiddiq_factory/data/models/product_model.dart';
+import 'package:alsiddiq_factory/data/services/admin_auth_service.dart';
 import 'package:alsiddiq_factory/data/services/catalog_service.dart';
 import 'package:alsiddiq_factory/main.dart';
 import 'package:alsiddiq_factory/main_admin.dart';
+import 'package:alsiddiq_factory/presentation/routes/app_router.dart';
+import 'package:alsiddiq_factory/presentation/screens/admin/admin_dashboard_screen.dart';
 import 'package:alsiddiq_factory/presentation/screens/category/category_screen.dart';
 import 'package:alsiddiq_factory/presentation/screens/product_details/product_details_screen.dart';
 import 'package:alsiddiq_factory/presentation/widgets/palm_story_section.dart';
@@ -214,16 +218,40 @@ void main() {
     expect(find.text('الإنستقرام'), findsOneWidget);
   });
 
-  testWidgets('Standalone Admin portal renders without overflow on desktop and mobile',
+  testWidgets('Standalone Admin portal blocks unauthorized users and works after admin login',
       (WidgetTester tester) async {
     // Desktop viewport
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    addTearDown(AdminAuthService.instance.debugResetTestOverride);
 
+    // 1. Unauthenticated access must show login screen only
+    AdminAuthService.instance.debugSetTestState(
+      status: AdminAuthStatus.unauthenticated,
+    );
     await tester.pumpWidget(const AlsiddiqAdminApp());
     await tester.pump();
+    expect(find.text('تسجيل دخول المدير'), findsOneWidget);
+    expect(find.text('لوحة تحكم المدير'), findsNothing);
+    expect(find.text('إضافة منتج جديد'), findsNothing);
+
+    // 2. Signed-in non-admin user must stay blocked
+    AdminAuthService.instance.debugSetTestState(
+      status: AdminAuthStatus.unauthorized,
+      errorMessage: 'ليس لهذا الحساب صلاحية مدير معتمدة.',
+    );
+    await tester.pump();
+    expect(find.text('حساب غير مصرح له'), findsOneWidget);
+    expect(find.text('لوحة تحكم المدير'), findsNothing);
+
+    // 3. Verified Admin session unlocks dashboard on desktop and mobile
+    AdminAuthService.instance.debugSetTestState(
+      status: AdminAuthStatus.authorized,
+    );
+    await tester.pump();
     expect(find.text('لوحة تحكم المدير'), findsOneWidget);
+    expect(find.text('تسجيل الخروج'), findsOneWidget);
 
     // Mobile viewport
     tester.view.physicalSize = const Size(375, 812);
@@ -231,6 +259,8 @@ void main() {
     expect(find.text('لوحة تحكم المدير'), findsOneWidget);
 
     // Switch to Products tab on mobile and open add product dialog
+    await tester.ensureVisible(find.text('إدارة المنتجات'));
+    await tester.pump();
     await tester.tap(find.text('إدارة المنتجات'));
     await tester.pump();
     expect(find.text('إضافة منتج جديد'), findsOneWidget);
@@ -242,5 +272,139 @@ void main() {
     expect(find.text('إرفاق صورة من الجوال / الاستوديو'), findsOneWidget);
     expect(find.text('الصور التعريفية الإضافية للمنتج'), findsOneWidget);
     expect(find.text('إضافة صورة تعريفية'), findsOneWidget);
+
+    // Close dialog & verify sign out returns to login gate
+    await tester.tap(find.text('إلغاء'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.ensureVisible(find.text('تسجيل الخروج'));
+    await tester.pump();
+    await tester.tap(find.text('تسجيل الخروج'));
+    await tester.pump();
+    expect(find.text('تسجيل دخول المدير'), findsOneWidget);
+    expect(find.text('لوحة تحكم المدير'), findsNothing);
+  });
+
+  test('CatalogService reads, adds, updates, and deletes products cleanly', () async {
+    final catalog = CatalogService.instance;
+    expect(catalog.categories.isNotEmpty, isTrue);
+    expect(catalog.getProductById('ac_thulth_clay'), isNotNull);
+    expect(catalog.getProductById('ac_thulth_musallah'), isNotNull);
+
+    final manyImages = List<String>.generate(
+      12,
+      (i) => 'assets/images/ac_thulth_0${(i % 9) + 1}.jpg',
+    );
+    final created = ProductModel(
+      id: 'test_prod_cf_01',
+      categoryId: 'air_conditioners',
+      name: 'منتج اختبار السحابة',
+      code: 'TST-01',
+      shortDescription: 'وصف قصير للاختبار',
+      detailedDescription: 'وصف تفصيلي للاختبار',
+      imageUrl: manyImages.first,
+      galleryImages: manyImages,
+      specifications: const {'الجهد': '220 فولت'},
+    );
+
+    await catalog.addProduct(created);
+    final fetched = catalog.getProductById('test_prod_cf_01');
+    expect(fetched, isNotNull);
+    expect(fetched!.name, 'منتج اختبار السحابة');
+    expect(fetched.galleryImages.length, 12);
+
+    final edited = ProductModel(
+      id: fetched.id,
+      categoryId: fetched.categoryId,
+      name: 'منتج اختبار السحابة المحدث',
+      code: fetched.code,
+      shortDescription: fetched.shortDescription,
+      detailedDescription: fetched.detailedDescription,
+      imageUrl: fetched.imageUrl,
+      galleryImages: fetched.galleryImages,
+      specifications: fetched.specifications,
+    );
+    await catalog.updateProduct(edited);
+    expect(
+      catalog.getProductById('test_prod_cf_01')?.name,
+      'منتج اختبار السحابة المحدث',
+    );
+
+    await catalog.deleteProduct('test_prod_cf_01');
+    expect(catalog.getProductById('test_prod_cf_01'), isNull);
+  });
+
+  testWidgets('Security: AdminDashboardScreen locks directly and storefront exposes no admin routes',
+      (WidgetTester tester) async {
+    addTearDown(AdminAuthService.instance.debugResetTestOverride);
+
+    // 1. Storefront router has no /admin route exposed
+    final routePaths = appRouter.configuration.routes
+        .expand((r) => [r, ...r.routes])
+        .whereType<dynamic>()
+        .toList();
+    expect(
+      routePaths.any((r) => r.toString().contains('/admin')),
+      isFalse,
+    );
+
+    // 2. Direct rendering of AdminDashboardScreen without authorization stays locked
+    AdminAuthService.instance.debugSetTestState(
+      status: AdminAuthStatus.unauthenticated,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: AdminDashboardScreen(
+            isStandalone: true,
+            onNavigate: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('تسجيل دخول المدير'), findsOneWidget);
+    expect(find.text('لوحة تحكم المدير'), findsNothing);
+    expect(find.text('إدارة الأقسام الرئيسية'), findsNothing);
+
+    // 3. Running migrations when unauthorized exits cleanly without errors
+    await CatalogService.instance.runAdminMigrations();
+
+    // 4. Login form validates empty/invalid inputs cleanly
+    await tester.tap(find.text('دخول إلى لوحة الإدارة'));
+    await tester.pump();
+    expect(find.text('يرجى إدخال بريد إلكتروني صحيح'), findsOneWidget);
+    expect(find.text('يرجى إدخال كلمة المرور'), findsOneWidget);
+
+    // 5. Session expiration / revocation mid-session immediately locks dashboard
+    AdminAuthService.instance.debugSetTestState(
+      status: AdminAuthStatus.authorized,
+    );
+    await tester.pump();
+    expect(find.text('لوحة تحكم المدير'), findsOneWidget);
+
+    AdminAuthService.instance.debugSetTestState(
+      status: AdminAuthStatus.unauthenticated,
+    );
+    await tester.pump();
+    expect(find.text('تسجيل دخول المدير'), findsOneWidget);
+    expect(find.text('لوحة تحكم المدير'), findsNothing);
+
+    // 6. Storefront visitors still browse categories, products & photos unauthenticated
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CategoryScreen(
+            categoryId: 'air_conditioners',
+            onNavigate: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('مكيف ثلث جدار طين'), findsOneWidget);
+    expect(find.text('مكيف ثلث جدار مسلح'), findsOneWidget);
+    expect(find.byType(ProductImageView), findsWidgets);
   });
 }

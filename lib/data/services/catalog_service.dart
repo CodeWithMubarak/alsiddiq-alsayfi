@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../mock_data/factory_data.dart';
 import '../models/category_model.dart';
 import '../models/product_model.dart';
+import 'admin_auth_service.dart';
 
 class CatalogService extends ChangeNotifier {
   static final CatalogService _instance = CatalogService._internal();
@@ -188,6 +189,8 @@ class CatalogService extends ChangeNotifier {
     bool merge = false,
   }) async {
     if (Firebase.apps.isEmpty) return null;
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
     try {
       final prodRef =
           FirebaseFirestore.instance.collection('products').doc(product.id);
@@ -248,7 +251,7 @@ class CatalogService extends ChangeNotifier {
       return null;
     } catch (e) {
       debugPrint('Firestore products/${product.id} sync error: $e');
-      return 'تم الحفظ محلياً، ولكن تعذرت المزامنة مع السحابة: $e';
+      return _mapFirestoreError(e);
     }
   }
 
@@ -265,12 +268,9 @@ class CatalogService extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void _initFirestoreSync() async {
+  void _initFirestoreSync() {
     try {
-      // Seed Firestore with factory data if collections are empty
-      _cloudReady = await _seedFirestoreIfEmpty();
-
-      // Realtime listener for Categories
+      // Realtime listener for Categories (read-only for storefront visitors)
       FirebaseFirestore.instance
           .collection('categories')
           .snapshots()
@@ -288,7 +288,7 @@ class CatalogService extends ChangeNotifier {
         debugPrint('Firestore categories stream error: $e');
       });
 
-      // Realtime listener for Products
+      // Realtime listener for Products (read-only for storefront visitors)
       FirebaseFirestore.instance
           .collection('products')
           .snapshots()
@@ -308,6 +308,15 @@ class CatalogService extends ChangeNotifier {
     } catch (e) {
       debugPrint('Firestore sync initialization error: $e');
     }
+  }
+
+  /// Runs one-time Firestore seeding or schema migrations strictly after
+  /// an authorized admin signs in, so public visitors remain read-only.
+  Future<void> runAdminMigrations() async {
+    if (Firebase.apps.isEmpty || !AdminAuthService.instance.isAuthorized) {
+      return;
+    }
+    _cloudReady = await _seedFirestoreIfEmpty();
   }
 
   Future<bool> _seedFirestoreIfEmpty() async {
@@ -453,6 +462,20 @@ class CatalogService extends ChangeNotifier {
     }
   }
 
+  String _mapFirestoreError(Object e) {
+    if (e is FirebaseException && e.code == 'permission-denied') {
+      return 'تم رفض العملية من خادم Firestore لعدم وجود صلاحية مدير معتمدة.';
+    }
+    return 'تم الحفظ محلياً، ولكن تعذرت المزامنة مع السحابة: $e';
+  }
+
+  String? _requireAdminWriteAccess() {
+    if (Firebase.apps.isNotEmpty && !AdminAuthService.instance.isAuthorized) {
+      return 'غير مصرح: يجب تسجيل الدخول بحساب مدير معتمد لإجراء التعديلات.';
+    }
+    return null;
+  }
+
   Future<String?> _syncDoc(
     String collection,
     String docId,
@@ -460,6 +483,8 @@ class CatalogService extends ChangeNotifier {
     bool merge = false,
   }) async {
     if (Firebase.apps.isEmpty) return null;
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
     try {
       await FirebaseFirestore.instance
           .collection(collection)
@@ -468,11 +493,13 @@ class CatalogService extends ChangeNotifier {
       return null;
     } catch (e) {
       debugPrint('Firestore $collection/$docId sync error: $e');
-      return 'تم الحفظ محلياً، ولكن تعذرت المزامنة مع السحابة: $e';
+      return _mapFirestoreError(e);
     }
   }
 
   Future<String?> addCategory(CategoryModel category) async {
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
     String uniqueId = category.id.trim();
     if (uniqueId.isEmpty) {
       uniqueId = 'cat_${DateTime.now().millisecondsSinceEpoch}';
@@ -509,6 +536,8 @@ class CatalogService extends ChangeNotifier {
   }
 
   Future<String?> updateCategory(CategoryModel category) async {
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
     final index = _categories.indexWhere((c) => c.id == category.id);
     if (index == -1) return null;
 
@@ -519,13 +548,17 @@ class CatalogService extends ChangeNotifier {
     return _syncDoc('categories', category.id, category.toMap(), merge: true);
   }
 
-  Future<void> deleteCategory(String categoryId) async {
+  Future<String?> deleteCategory(String categoryId) async {
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
     final removedProducts =
         _products.where((p) => p.categoryId == categoryId).toList();
     _categories.removeWhere((c) => c.id == categoryId);
     _products.removeWhere((p) => p.categoryId == categoryId);
     await _saveToStorage();
     notifyListeners();
+
+    if (Firebase.apps.isEmpty) return null;
 
     // Sync deletion to Cloud Firestore
     try {
@@ -540,8 +573,10 @@ class CatalogService extends ChangeNotifier {
             .doc(prod.id)
             .delete();
       }
+      return null;
     } catch (e) {
       debugPrint('Firestore deleteCategory error: $e');
+      return _mapFirestoreError(e);
     }
   }
 
@@ -560,6 +595,8 @@ class CatalogService extends ChangeNotifier {
   }
 
   Future<String?> addProduct(ProductModel product) async {
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
     String uniqueId = product.id.trim();
     if (uniqueId.isEmpty) {
       uniqueId = 'prod_${DateTime.now().millisecondsSinceEpoch}';
@@ -612,6 +649,8 @@ class CatalogService extends ChangeNotifier {
   }
 
   Future<String?> updateProduct(ProductModel product) async {
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
     final index = _products.indexWhere((p) => p.id == product.id);
     if (index == -1) return null;
 
@@ -622,51 +661,61 @@ class CatalogService extends ChangeNotifier {
     return _syncProductWithMedia(product, merge: true);
   }
 
-  Future<void> deleteProduct(String productId) async {
+  Future<String?> deleteProduct(String productId) async {
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
     final prod = getProductById(productId);
-    if (prod != null) {
-      _products.removeWhere((p) => p.id == productId);
+    if (prod == null) return null;
 
-      final catIndex = _categories.indexWhere((c) => c.id == prod.categoryId);
-      if (catIndex != -1) {
-        final oldCat = _categories[catIndex];
-        if (oldCat.productCount > 0) {
-          _categories[catIndex] = CategoryModel(
-            id: oldCat.id,
-            title: oldCat.title,
-            showcaseTitle: oldCat.showcaseTitle,
-            description: oldCat.description,
-            imageUrl: oldCat.imageUrl,
-            trioImages: oldCat.trioImages,
-            iconCode: oldCat.iconCode,
-            productCount: oldCat.productCount - 1,
-            badge: oldCat.badge,
-          );
-          updateCategory(_categories[catIndex]);
-        }
+    _products.removeWhere((p) => p.id == productId);
+
+    final catIndex = _categories.indexWhere((c) => c.id == prod.categoryId);
+    if (catIndex != -1) {
+      final oldCat = _categories[catIndex];
+      if (oldCat.productCount > 0) {
+        _categories[catIndex] = CategoryModel(
+          id: oldCat.id,
+          title: oldCat.title,
+          showcaseTitle: oldCat.showcaseTitle,
+          description: oldCat.description,
+          imageUrl: oldCat.imageUrl,
+          trioImages: oldCat.trioImages,
+          iconCode: oldCat.iconCode,
+          productCount: oldCat.productCount - 1,
+          badge: oldCat.badge,
+        );
+        await updateCategory(_categories[catIndex]);
       }
+    }
 
-      await _saveToStorage();
-      notifyListeners();
+    await _saveToStorage();
+    notifyListeners();
 
-      // Sync deletion to Cloud Firestore
-      try {
-        await _deleteProductMediaChunks(productId);
-        await FirebaseFirestore.instance
-            .collection('products')
-            .doc(productId)
-            .delete();
-      } catch (e) {
-        debugPrint('Firestore deleteProduct error: $e');
-      }
+    if (Firebase.apps.isEmpty) return null;
+
+    // Sync deletion to Cloud Firestore
+    try {
+      await _deleteProductMediaChunks(productId);
+      await FirebaseFirestore.instance
+          .collection('products')
+          .doc(productId)
+          .delete();
+      return null;
+    } catch (e) {
+      debugPrint('Firestore deleteProduct error: $e');
+      return _mapFirestoreError(e);
     }
   }
 
-  Future<void> resetToDefaults() async {
+  Future<String?> resetToDefaults() async {
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
     _categories = List.from(FactoryData.categories);
     _products = List.from(FactoryData.products);
     await _saveToStorage();
     notifyListeners();
+
+    if (Firebase.apps.isEmpty) return null;
 
     try {
       final batch = FirebaseFirestore.instance.batch();
@@ -681,8 +730,10 @@ class CatalogService extends ChangeNotifier {
             prod.toMap());
       }
       await batch.commit();
+      return null;
     } catch (e) {
       debugPrint('Firestore reset error: $e');
+      return _mapFirestoreError(e);
     }
   }
 }

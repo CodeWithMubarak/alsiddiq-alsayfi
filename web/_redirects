@@ -1,0 +1,7 @@
+# Cloudflare Pages SPA rewrites for Flutter Web GoRouter routes
+# Static files (/assets/*, /canvaskit/*, /main.dart.js, /flutter_bootstrap.js)
+# continue to be served directly with their _headers cache rules.
+/category/* /index.html 200
+/product/* /index.html 200
+/contact /index.html 200
+/contact/ /index.html 200
