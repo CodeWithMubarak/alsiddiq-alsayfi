@@ -7,6 +7,8 @@ import '../../../data/models/product_model.dart';
 import '../../../data/models/subcategory_model.dart';
 import '../../../data/services/catalog_service.dart';
 import '../../../data/services/site_content_service.dart';
+import '../../../data/services/whatsapp_inquiry_helper.dart';
+import '../../widgets/compact_whatsapp_button.dart';
 import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
 
@@ -519,7 +521,36 @@ class _CategoryScreenState extends State<CategoryScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Align(
+                  alignment: Alignment.center,
+                  child: CompactWhatsAppButton(
+                    label: 'استفسر عبر واتساب',
+                    onPressed: () {
+                      final waPhone = SiteContentService.instance.nonEmptyText(
+                        'whatsappPrimary',
+                        WhatsAppInquiryHelper.defaultSalesPhone,
+                      );
+                      final category = CatalogService.instance.getCategoryById(
+                        product.categoryId,
+                      );
+                      final subcategory = CatalogService.instance
+                          .getSubcategoryById(product.subcategoryId);
+                      final waUrl = WhatsAppInquiryHelper.buildWhatsAppUri(
+                        phone: waPhone,
+                        product: product,
+                        imageUrl: product.imageUrl,
+                        category: category,
+                        subcategory: subcategory,
+                      );
+                      WhatsAppInquiryHelper.launchWhatsAppUrl(waUrl);
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
 
               // Highlight Description & Checkmarks under main image
               if (cardDescription.isNotEmpty || cardHighlights.isNotEmpty)
