@@ -286,7 +286,7 @@ class _AdminCategoriesManagerState extends State<AdminCategoriesManager> {
                                   try {
                                     final picked = await ImageUploadHelper
                                         .pickAndEncodeImage(
-                                      maxBase64Chars: 160000,
+                                      maxBase64Chars: 750000,
                                     );
                                     if (!ctx.mounted) return;
                                     if (picked != null) {

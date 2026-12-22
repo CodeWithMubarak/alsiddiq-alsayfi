@@ -8,6 +8,7 @@ import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_strings.dart';
 import '../models/site_content_model.dart';
 import 'admin_auth_service.dart';
+import 'image_upload_codec.dart';
 
 class SiteContentService extends ChangeNotifier {
   static final SiteContentService _instance = SiteContentService._internal();
@@ -19,7 +20,7 @@ class SiteContentService extends ChangeNotifier {
   static const String _cacheMediaKey = 'alsadeeq_site_media_v1';
   static const String _cacheRevisionsKey = 'alsadeeq_content_revisions_v1';
   static const String _mediaChunkPrefix = 'sc_media://';
-  static const int _maxInlineMediaChars = 350000;
+  static const int _maxInlineMediaChars = 240000;
 
   static const List<SitePageSection> pages = [
     SitePageSection(
@@ -724,6 +725,47 @@ class SiteContentService extends ChangeNotifier {
     }
   }
 
+  Future<String?> _fetchResolvedMediaChunk(String chunkId) async {
+    final cached = _resolvedChunkCache[chunkId];
+    if (cached != null && cached.isNotEmpty) return cached;
+    if (Firebase.apps.isEmpty) return null;
+
+    final col = FirebaseFirestore.instance.collection('site_content_media');
+    final snap = await col.doc(chunkId).get();
+    final map = snap.data();
+    if (map == null) return null;
+
+    final directData = map['data'];
+    if (directData is String && directData.isNotEmpty) {
+      _resolvedChunkCache[chunkId] = directData;
+      return directData;
+    }
+
+    final rawParts = map['parts'];
+    if (rawParts is List && rawParts.isNotEmpty) {
+      final partIds = rawParts.whereType<String>().toList();
+      final snaps = await Future.wait(partIds.map((id) => col.doc(id).get()));
+      final slices = <String>[];
+      for (final pSnap in snaps) {
+        final slice = pSnap.data()?['data'];
+        if (slice is! String || slice.isEmpty) return null;
+        slices.add(slice);
+      }
+      final expectedLen = map['totalLength'] is int
+          ? map['totalLength'] as int
+          : null;
+      final reassembled = MediaChunkCodec.reassembleLossless(
+        slices,
+        expectedLength: expectedLen,
+      );
+      if (reassembled != null) {
+        _resolvedChunkCache[chunkId] = reassembled;
+        return reassembled;
+      }
+    }
+    return null;
+  }
+
   Future<void> _hydrateMediaChunk(
     String slotKey,
     String chunkId,
@@ -731,13 +773,8 @@ class SiteContentService extends ChangeNotifier {
   ) async {
     if (Firebase.apps.isEmpty) return;
     try {
-      final snap = await FirebaseFirestore.instance
-          .collection('site_content_media')
-          .doc(chunkId)
-          .get();
-      final data = snap.data()?['data'];
-      if (data is String && data.isNotEmpty) {
-        _resolvedChunkCache[chunkId] = data;
+      final data = await _fetchResolvedMediaChunk(chunkId);
+      if (data != null && data.isNotEmpty) {
         _media[slotKey] = SiteMediaValue(url: data, alt: alt);
         await _saveToCache();
         notifyListeners();
@@ -890,7 +927,7 @@ class SiteContentService extends ChangeNotifier {
       try {
         final serializedMedia = _serializeMediaForStorage(
           nextMedia: _media,
-          pendingChunks: {},
+          pendingChunkDocs: {},
         );
         final payload = <String, dynamic>{
           'texts': nextTexts,
@@ -954,11 +991,12 @@ class SiteContentService extends ChangeNotifier {
       editedBy: actor,
     );
 
-    final Map<String, String> chunksToUpload = <String, String>{};
+    final Map<String, Map<String, dynamic>> chunksToUpload =
+        <String, Map<String, dynamic>>{};
     final Set<String> activeChunkIds = <String>{};
     final serializedMedia = _serializeMediaForStorage(
       nextMedia: nextMedia,
-      pendingChunks: chunksToUpload,
+      pendingChunkDocs: chunksToUpload,
       activeChunkIdsOut: activeChunkIds,
     );
 
@@ -969,8 +1007,15 @@ class SiteContentService extends ChangeNotifier {
             await FirebaseFirestore.instance
                 .collection('site_content_media')
                 .doc(entry.key)
-                .set({'data': entry.value, 'updatedAt': nowIso});
-            _resolvedChunkCache[entry.key] = entry.value;
+                .set({...entry.value, 'updatedAt': nowIso});
+          }
+          if (cleanUrl.startsWith('data:image') &&
+              cleanUrl.length > _maxInlineMediaChars) {
+            final manifestId = MediaChunkCodec.stableChunkId(
+              'slot_${slot?.key ?? key}',
+              cleanUrl,
+            );
+            _resolvedChunkCache[manifestId] = cleanUrl;
           }
         }
         final payload = <String, dynamic>{
@@ -1143,22 +1188,12 @@ class SiteContentService extends ChangeNotifier {
       String restoredUrl = (decoded['url'] as String?) ?? '';
       if (restoredUrl.startsWith(_mediaChunkPrefix)) {
         final chunkId = restoredUrl.substring(_mediaChunkPrefix.length);
-        final cached = _resolvedChunkCache[chunkId];
-        if (cached != null && cached.isNotEmpty) {
-          restoredUrl = cached;
-        } else if (Firebase.apps.isNotEmpty) {
-          try {
-            final snap = await FirebaseFirestore.instance
-                .collection('site_content_media')
-                .doc(chunkId)
-                .get();
-            final data = snap.data()?['data'];
-            if (data is String && data.isNotEmpty) {
-              _resolvedChunkCache[chunkId] = data;
-              restoredUrl = data;
-            }
-          } catch (_) {}
-        }
+        try {
+          final resolved = await _fetchResolvedMediaChunk(chunkId);
+          if (resolved != null && resolved.isNotEmpty) {
+            restoredUrl = resolved;
+          }
+        } catch (_) {}
       }
       return updateMediaSlot(
         revision.targetKey,
@@ -1176,7 +1211,7 @@ class SiteContentService extends ChangeNotifier {
 
   Map<String, dynamic> _serializeMediaForStorage({
     required Map<String, SiteMediaValue> nextMedia,
-    required Map<String, String> pendingChunks,
+    required Map<String, Map<String, dynamic>> pendingChunkDocs,
     Set<String>? activeChunkIdsOut,
   }) {
     final Map<String, dynamic> serializedMedia = <String, dynamic>{};
@@ -1186,9 +1221,31 @@ class SiteContentService extends ChangeNotifier {
       String storedUrl = val.url;
       if (val.url.startsWith('data:image') &&
           val.url.length > _maxInlineMediaChars) {
-        final chunkId = 'slot_${slot.key}_${val.url.length}';
+        final chunkId = MediaChunkCodec.stableChunkId(
+          'slot_${slot.key}',
+          val.url,
+        );
         activeChunkIdsOut?.add(chunkId);
-        pendingChunks[chunkId] = val.url;
+        if (val.url.length <= MediaChunkCodec.safeSingleDocChars) {
+          pendingChunkDocs[chunkId] = {'data': val.url};
+        } else {
+          final parts = MediaChunkCodec.splitLossless(val.url);
+          final partIds = <String>[];
+          for (int i = 0; i < parts.length; i++) {
+            final partId = '${chunkId}_p$i';
+            partIds.add(partId);
+            activeChunkIdsOut?.add(partId);
+            pendingChunkDocs[partId] = {
+              'data': parts[i],
+              'partOf': chunkId,
+              'index': i,
+            };
+          }
+          pendingChunkDocs[chunkId] = {
+            'parts': partIds,
+            'totalLength': val.url.length,
+          };
+        }
         storedUrl = '$_mediaChunkPrefix$chunkId';
       }
       serializedMedia[slot.key] = {'url': storedUrl, 'alt': val.alt};
@@ -1238,7 +1295,34 @@ class SiteContentService extends ChangeNotifier {
           await FirebaseFirestore.instance.collection('site_content_media').get();
       for (final doc in existingChunks.docs) {
         if (activeChunkIds.contains(doc.id)) continue;
-        final rawData = doc.data()['data'];
+        final docData = doc.data();
+        final partOf = docData['partOf'];
+        if (partOf is String && partOf.isNotEmpty) {
+          if (activeChunkIds.contains(partOf) ||
+              isImageUrlStillUsed(
+                '',
+                candidateChunkId: partOf,
+                externalReferencedUrls: externalReferencedUrls,
+                additionalRevisions: cloudRevs,
+              )) {
+            continue;
+          }
+          await doc.reference.delete();
+          continue;
+        }
+        if (docData['parts'] is List) {
+          final stillUsed = isImageUrlStillUsed(
+            '',
+            candidateChunkId: doc.id,
+            externalReferencedUrls: externalReferencedUrls,
+            additionalRevisions: cloudRevs,
+          );
+          if (!stillUsed) {
+            await doc.reference.delete();
+          }
+          continue;
+        }
+        final rawData = docData['data'];
         if (rawData is! String || rawData.isEmpty) continue;
         final stillUsed = isImageUrlStillUsed(
           rawData,

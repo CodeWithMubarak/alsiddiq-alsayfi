@@ -391,36 +391,20 @@ class ProductDetailsScreen extends StatelessWidget {
                             spacing: 12,
                             runSpacing: 12,
                             children: [
-                              ElevatedButton.icon(
+                              _CompactWhatsAppButton(
+                                label: 'واتساب: $wa1',
+                                baseColor: const Color(0xFF25D366),
+                                hoverColor: const Color(0xFF2BE06F),
                                 onPressed: () => _launchExternalUri(
                                   'https://wa.me/967$cleanWa1?text=$whatsappMsg',
                                 ),
-                                icon: const Icon(Icons.chat_rounded,
-                                    color: Colors.white),
-                                label: Text('واتساب: $wa1'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF25D366),
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 14,
-                                  ),
-                                ),
                               ),
-                              ElevatedButton.icon(
+                              _CompactWhatsAppButton(
+                                label: 'واتساب: $wa2',
+                                baseColor: const Color(0xFF128C7E),
+                                hoverColor: const Color(0xFF16A090),
                                 onPressed: () => _launchExternalUri(
                                   'https://wa.me/967$cleanWa2?text=$whatsappMsg',
-                                ),
-                                icon: const Icon(Icons.chat_rounded,
-                                    color: Colors.white),
-                                label: Text('واتساب: $wa2'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF128C7E),
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 14,
-                                  ),
                                 ),
                               ),
                               OutlinedButton.icon(
@@ -614,4 +598,97 @@ List<String> _collectProductImages(ProductModel product) {
     result.add('assets/images/ac_side.png');
   }
   return result;
+}
+
+/// Compact, animated WhatsApp button with subtle elevation and smooth
+/// hover, press, and tap micro-interactions.
+class _CompactWhatsAppButton extends StatefulWidget {
+  final String label;
+  final Color baseColor;
+  final Color hoverColor;
+  final VoidCallback onPressed;
+
+  const _CompactWhatsAppButton({
+    required this.label,
+    required this.baseColor,
+    required this.hoverColor,
+    required this.onPressed,
+  });
+
+  @override
+  State<_CompactWhatsAppButton> createState() => _CompactWhatsAppButtonState();
+}
+
+class _CompactWhatsAppButtonState extends State<_CompactWhatsAppButton> {
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final double scale = _isPressed ? 0.96 : (_isHovered ? 1.02 : 1.0);
+    final Color bgColor = _isHovered ? widget.hoverColor : widget.baseColor;
+
+    return AnimatedScale(
+      scale: scale,
+      duration: const Duration(milliseconds: 140),
+      curve: Curves.easeOutCubic,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.translationValues(0.0, _isHovered && !_isPressed ? -1.5 : 0.0, 0.0),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: Colors.white.withAlpha(_isHovered ? 120 : 65),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withAlpha(_isPressed ? 24 : (_isHovered ? 52 : 34)),
+              blurRadius: _isPressed ? 4 : (_isHovered ? 14 : 8),
+              offset: Offset(0, _isPressed ? 1 : (_isHovered ? 5 : 3)),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            splashColor: Colors.white.withAlpha(45),
+            highlightColor: Colors.white.withAlpha(25),
+            onHover: (hovered) => setState(() => _isHovered = hovered),
+            onTapDown: (_) => setState(() => _isPressed = true),
+            onTapUp: (_) => setState(() => _isPressed = false),
+            onTapCancel: () => setState(() => _isPressed = false),
+            onTap: widget.onPressed,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.chat_rounded,
+                    color: Colors.white,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    widget.label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.1,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

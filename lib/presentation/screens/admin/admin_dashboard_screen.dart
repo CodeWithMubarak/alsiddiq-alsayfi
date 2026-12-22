@@ -777,7 +777,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     required ValueChanged<String> onImagePicked,
     required VoidCallback onManualChanged,
     String title = 'الصورة الرئيسية',
-    int maxBase64Chars = 220000,
+    int maxBase64Chars = ImageUploadCodec.defaultMaxBase64Chars,
   }) {
     final bool isLocalDataUri = currentUrl.startsWith('data:image');
 
@@ -1002,7 +1002,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     currentUrl: mainImage,
                     urlCtrl: imageCtrl,
                     isUploading: isUploadingMain,
-                    maxBase64Chars: 190000,
+                    maxBase64Chars: 240000,
                     setUploading: (v) =>
                         setDialogState(() => isUploadingMain = v),
                     onImagePicked: (newUrl) {
@@ -1051,7 +1051,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                                         try {
                                           final picked = await ImageUploadHelper
                                               .pickAndEncodeImage(
-                                            maxBase64Chars: 170000,
+                                            maxBase64Chars: 200000,
                                           );
                                           if (!ctx.mounted) return;
                                           if (picked != null) {
@@ -1386,7 +1386,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     currentUrl: mainImage,
                     urlCtrl: imageCtrl,
                     isUploading: isUploading,
-                    maxBase64Chars: 170000,
+                    maxBase64Chars: 6000000,
                     setUploading: (v) => setDialogState(() => isUploading = v),
                     onImagePicked: (newUrl) {
                       setDialogState(() {
@@ -1448,7 +1448,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                                       try {
                                         final picked = await ImageUploadHelper
                                             .pickAndEncodeImage(
-                                          maxBase64Chars: 135000,
+                                          maxBase64Chars: 6000000,
                                         );
                                         if (!ctx.mounted) return;
                                         if (picked != null) {

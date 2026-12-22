@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
+import 'product_image_view.dart';
 
 class InteractiveHeroLogo extends StatefulWidget {
   final String logoPath;
@@ -317,11 +318,10 @@ class _InteractiveHeroLogoState extends State<InteractiveHeroLogo>
                               alignment: Alignment.center,
                               children: [
                                 // The crisp transparent palm logo
-                                Image.asset(
-                                  widget.logoPath,
+                                ProductImageView(
+                                  imageUrl: widget.logoPath,
                                   height: logoHeight,
                                   fit: BoxFit.contain,
-                                  filterQuality: FilterQuality.high,
                                 ),
 
                                 // 6. GLINTING LIGHT SHEEN SWEEP ACROSS PALM FRONDS

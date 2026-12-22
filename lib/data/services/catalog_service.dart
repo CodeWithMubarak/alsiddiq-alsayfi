@@ -9,6 +9,7 @@ import '../models/product_model.dart';
 import '../models/site_content_model.dart';
 import '../models/subcategory_model.dart';
 import 'admin_auth_service.dart';
+import 'image_upload_codec.dart';
 import 'site_content_service.dart';
 
 class CatalogService extends ChangeNotifier {
@@ -175,21 +176,8 @@ class CatalogService extends ChangeNotifier {
 
   bool _cloudReady = false;
   static const String _chunkPrefix = 'fs_media://';
-  static const int _maxInlineMediaChars = 520000;
+  static const int _maxInlineMediaChars = 360000;
   final Map<String, String> _resolvedMediaCache = <String, String>{};
-
-  int _stableHash(String input) {
-    int hash = 0x811c9dc5;
-    for (int i = 0; i < input.length; i++) {
-      hash ^= input.codeUnitAt(i);
-      hash = (hash * 0x01000193) & 0x7fffffff;
-    }
-    return hash;
-  }
-
-  String _chunkIdForData(String dataUri) {
-    return 'c_${_stableHash(dataUri).toRadixString(16)}_${dataUri.length}';
-  }
 
   String _resolveTokenSync(String productId, String raw) {
     if (!raw.startsWith(_chunkPrefix)) return raw;
@@ -208,18 +196,9 @@ class CatalogService extends ChangeNotifier {
       final cached = _resolveTokenSync(p.id, g);
       return cached.isNotEmpty ? cached : g;
     }).toList();
-    return ProductModel(
-      id: p.id,
-      categoryId: p.categoryId,
-      name: p.name,
-      code: p.code,
-      shortDescription: p.shortDescription,
-      detailedDescription: p.detailedDescription,
+    return p.copyWith(
       imageUrl: resolvedMain,
       galleryImages: resolvedGallery,
-      specifications: p.specifications,
-      isFeatured: p.isFeatured,
-      badge: p.badge,
     );
   }
 
@@ -244,11 +223,44 @@ class CatalogService extends ChangeNotifier {
             .doc(p.id)
             .collection('media_chunks')
             .get();
-        for (final doc in snap.docs) {
-          final data = doc.data()['data'];
-          if (data is String && data.isNotEmpty) {
-            _resolvedMediaCache['${p.id}/${doc.id}'] = data;
+        final Map<String, Map<String, dynamic>> docsById = {
+          for (final doc in snap.docs) doc.id: doc.data(),
+        };
+        for (final entry in docsById.entries) {
+          final map = entry.value;
+          final directData = map['data'];
+          if (directData is String &&
+              directData.isNotEmpty &&
+              map['partOf'] == null) {
+            _resolvedMediaCache['${p.id}/${entry.key}'] = directData;
             anyFetched = true;
+            continue;
+          }
+          final rawParts = map['parts'];
+          if (rawParts is List && rawParts.isNotEmpty) {
+            final slices = <String>[];
+            bool complete = true;
+            for (final partId in rawParts.whereType<String>()) {
+              final slice = docsById[partId]?['data'];
+              if (slice is! String || slice.isEmpty) {
+                complete = false;
+                break;
+              }
+              slices.add(slice);
+            }
+            if (complete) {
+              final expectedLen = map['totalLength'] is int
+                  ? map['totalLength'] as int
+                  : null;
+              final reassembled = MediaChunkCodec.reassembleLossless(
+                slices,
+                expectedLength: expectedLen,
+              );
+              if (reassembled != null) {
+                _resolvedMediaCache['${p.id}/${entry.key}'] = reassembled;
+                anyFetched = true;
+              }
+            }
           }
         }
       } catch (e) {
@@ -275,7 +287,8 @@ class CatalogService extends ChangeNotifier {
           FirebaseFirestore.instance.collection('products').doc(product.id);
       int inlineChars = 0;
       final Set<String> usedChunkIds = <String>{};
-      final Map<String, String> chunksToWrite = <String, String>{};
+      final Map<String, Map<String, dynamic>> chunksToWrite =
+          <String, Map<String, dynamic>>{};
 
       String encodeField(String value) {
         if (!value.startsWith('data:image')) return value;
@@ -283,9 +296,28 @@ class CatalogService extends ChangeNotifier {
           inlineChars += value.length;
           return value;
         }
-        final chunkId = _chunkIdForData(value);
+        final chunkId = MediaChunkCodec.stableChunkId('p', value);
         usedChunkIds.add(chunkId);
-        chunksToWrite[chunkId] = value;
+        if (value.length <= MediaChunkCodec.safeSingleDocChars) {
+          chunksToWrite[chunkId] = {'data': value};
+        } else {
+          final parts = MediaChunkCodec.splitLossless(value);
+          final partIds = <String>[];
+          for (int i = 0; i < parts.length; i++) {
+            final partId = '${chunkId}_p$i';
+            partIds.add(partId);
+            usedChunkIds.add(partId);
+            chunksToWrite[partId] = {
+              'data': parts[i],
+              'partOf': chunkId,
+              'index': i,
+            };
+          }
+          chunksToWrite[chunkId] = {
+            'parts': partIds,
+            'totalLength': value.length,
+          };
+        }
         _resolvedMediaCache['${product.id}/$chunkId'] = value;
         return '$_chunkPrefix$chunkId';
       }
@@ -296,7 +328,7 @@ class CatalogService extends ChangeNotifier {
       // Upload overflow media chunks first so readers never see dangling tokens
       final chunksCol = prodRef.collection('media_chunks');
       for (final entry in chunksToWrite.entries) {
-        await chunksCol.doc(entry.key).set({'data': entry.value});
+        await chunksCol.doc(entry.key).set(entry.value);
       }
 
       // Clean up stale chunks no longer referenced by this product
@@ -309,18 +341,9 @@ class CatalogService extends ChangeNotifier {
         }
       } catch (_) {}
 
-      final cloudProduct = ProductModel(
-        id: product.id,
-        categoryId: product.categoryId,
-        name: product.name,
-        code: product.code,
-        shortDescription: product.shortDescription,
-        detailedDescription: product.detailedDescription,
+      final cloudProduct = product.copyWith(
         imageUrl: cloudMain,
         galleryImages: cloudGallery,
-        specifications: product.specifications,
-        isFeatured: product.isFeatured,
-        badge: product.badge,
       );
 
       await prodRef.set(

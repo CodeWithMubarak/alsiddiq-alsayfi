@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
 import '../../data/models/category_model.dart';
+import 'product_image_view.dart';
 
 class CategoryCard extends StatefulWidget {
   final CategoryModel category;
@@ -42,17 +43,10 @@ class _CategoryCardState extends State<CategoryCard> {
   }
 
   Widget _buildImage(String url) {
-    if (url.startsWith('assets/')) {
-      return Image.asset(
-        url,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
-      );
-    }
-    return Image.network(
-      url,
+    return ProductImageView(
+      imageUrl: url,
       fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
+      placeholder: _buildPlaceholder(),
     );
   }
 

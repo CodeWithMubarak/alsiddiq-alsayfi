@@ -594,7 +594,7 @@ class _AdminSiteContentTabState extends State<AdminSiteContentTab> {
                               try {
                                 final picked =
                                     await ImageUploadHelper.pickAndEncodeImage(
-                                  maxBase64Chars: 240000,
+                                  maxBase64Chars: 6000000,
                                 );
                                 if (!ctx.mounted) return;
                                 if (picked != null) {

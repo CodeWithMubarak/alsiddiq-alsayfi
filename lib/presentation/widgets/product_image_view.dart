@@ -52,7 +52,19 @@ class ProductImageView extends StatelessWidget {
         );
   }
 
-  Widget _frameBuilder(
+  Widget _loadingBox(Widget child) {
+    return Container(
+      width: width,
+      height: height ?? 220,
+      alignment: Alignment.center,
+      color: const Color(0xFFF6FAF7),
+      child: child,
+    );
+  }
+
+  /// Static placeholder for bundled assets and decoded memory images so local
+  /// codec decoding never mounts an indeterminate spinner that blocks tests.
+  Widget _localFrameBuilder(
     BuildContext context,
     Widget child,
     int? frame,
@@ -61,12 +73,26 @@ class ProductImageView extends StatelessWidget {
     if (wasSynchronouslyLoaded || frame != null) {
       return child;
     }
-    return Container(
-      width: width,
-      height: height ?? 220,
-      alignment: Alignment.center,
-      color: const Color(0xFFF6FAF7),
-      child: const SizedBox(
+    return _loadingBox(
+      Icon(
+        Icons.image_outlined,
+        size: 24,
+        color: AppColors.primaryGreen.withAlpha(110),
+      ),
+    );
+  }
+
+  Widget _networkFrameBuilder(
+    BuildContext context,
+    Widget child,
+    int? frame,
+    bool wasSynchronouslyLoaded,
+  ) {
+    if (wasSynchronouslyLoaded || frame != null) {
+      return child;
+    }
+    return _loadingBox(
+      const SizedBox(
         width: 24,
         height: 24,
         child: CircularProgressIndicator(
@@ -96,7 +122,7 @@ class ProductImageView extends StatelessWidget {
         fit: fit,
         isAntiAlias: true,
         filterQuality: FilterQuality.high,
-        frameBuilder: _frameBuilder,
+        frameBuilder: _localFrameBuilder,
         errorBuilder: (context, error, stackTrace) => _fallback(),
       );
     }
@@ -109,7 +135,7 @@ class ProductImageView extends StatelessWidget {
         fit: fit,
         isAntiAlias: true,
         filterQuality: FilterQuality.high,
-        frameBuilder: _frameBuilder,
+        frameBuilder: _localFrameBuilder,
         errorBuilder: (context, error, stackTrace) => _fallback(),
       );
     }
@@ -121,7 +147,7 @@ class ProductImageView extends StatelessWidget {
       fit: fit,
       isAntiAlias: true,
       filterQuality: FilterQuality.high,
-      frameBuilder: _frameBuilder,
+      frameBuilder: _networkFrameBuilder,
       errorBuilder: (context, error, stackTrace) => _fallback(),
     );
   }

@@ -1,4 +1,4 @@
-name: Deploy to Cloudflare Pages
+name: CI Verify & Manual Cloudflare Pages Deploy
 
 on:
   push:
@@ -7,22 +7,24 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: 'Target Cloudflare Pages project to deploy'
-        required: false
+        description: 'Cloudflare Pages target to deploy manually (after CI & builds succeed)'
+        required: true
         default: 'both'
         type: choice
         options:
           - both
-          - admin
           - storefront
+          - admin
 
 jobs:
-  build_and_deploy:
-    name: Test, Build & Deploy (Storefront + Admin)
+  test_and_build:
+    name: Analyze, Test (22) & Build Web Apps
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      deployments: write
+    outputs:
+      storefront: ${{ steps.targets.outputs.storefront }}
+      admin: ${{ steps.targets.outputs.admin }}
 
     steps:
       - name: Checkout repository
@@ -40,7 +42,7 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Detect deploy targets
+      - name: Determine build targets
         id: targets
         shell: bash
         run: |
@@ -56,60 +58,17 @@ jobs:
               echo "storefront=true" >> "$GITHUB_OUTPUT"
               echo "admin=true" >> "$GITHUB_OUTPUT"
             fi
-            exit 0
-          fi
-
-          BEFORE="${{ github.event.before }}"
-          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+          else
+            # On push to main, always analyze, run all 22 tests, and verify both builds (no deploy).
             echo "storefront=true" >> "$GITHUB_OUTPUT"
             echo "admin=true" >> "$GITHUB_OUTPUT"
-            exit 0
           fi
-
-          CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}" || true)
-          if [ -z "$CHANGED" ]; then
-            echo "No diff found; defaulting to admin=true, storefront=false"
-            echo "storefront=false" >> "$GITHUB_OUTPUT"
-            echo "admin=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          STOREFRONT=false
-          ADMIN=false
-          while IFS= read -r file; do
-            [ -z "$file" ] && continue
-            case "$file" in
-              lib/main.dart|lib/presentation/routes/*|lib/presentation/screens/home/*|lib/presentation/screens/category/*|lib/presentation/screens/product_details/*|lib/presentation/screens/contact/*|lib/presentation/screens/main_shell.dart)
-                STOREFRONT=true
-                ;;
-              lib/main_admin.dart|lib/data/services/admin_auth_service.dart|lib/presentation/screens/admin/*|alsadeeq_admin_qr_*)
-                ADMIN=true
-                ;;
-              lib/core/*|lib/data/models/*|lib/data/mock_data/*|lib/data/services/catalog_service.dart|lib/data/services/site_content_service.dart|lib/data/services/image_upload_helper*|lib/presentation/widgets/*|lib/firebase_options.dart|web/*|assets/*|pubspec.*)
-                STOREFRONT=true
-                ADMIN=true
-                ;;
-              .github/workflows/deploy-cloudflare-pages.yml)
-                ADMIN=true
-                ;;
-            esac
-          done <<< "$CHANGED"
-          echo "storefront=$STOREFRONT" >> "$GITHUB_OUTPUT"
-          echo "admin=$ADMIN" >> "$GITHUB_OUTPUT"
 
       - name: Run static analysis
         run: flutter analyze
 
-      - name: Run widget & catalog tests
+      - name: Run widget, catalog & image quality tests
         run: flutter test
-
-      - name: Build Standalone Admin Web App
-        if: steps.targets.outputs.admin == 'true'
-        run: |
-          rm -rf .dart_tool/flutter_build build/admin
-          flutter build web -t lib/main_admin.dart --output build/admin --release --no-tree-shake-icons
-          test -f build/admin/index.html
-          test -f build/admin/_redirects
-          test -f build/admin/_headers
 
       - name: Build Official Storefront Web App
         if: steps.targets.outputs.storefront == 'true'
@@ -119,9 +78,59 @@ jobs:
           test -f build/web/index.html
           test -f build/web/_redirects
           test -f build/web/_headers
+          test -f build/web/main.dart.js
+
+      - name: Build Standalone Admin Web App
+        if: steps.targets.outputs.admin == 'true'
+        run: |
+          rm -rf .dart_tool/flutter_build build/admin
+          flutter build web -t lib/main_admin.dart --output build/admin --release --no-tree-shake-icons
+          test -f build/admin/index.html
+          test -f build/admin/_redirects
+          test -f build/admin/_headers
+          test -f build/admin/main.dart.js
+
+      - name: Upload Storefront build artifact (manual deploy only)
+        if: github.event_name == 'workflow_dispatch' && steps.targets.outputs.storefront == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: storefront-build
+          path: build/web
+          retention-days: 1
+
+      - name: Upload Admin build artifact (manual deploy only)
+        if: github.event_name == 'workflow_dispatch' && steps.targets.outputs.admin == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-build
+          path: build/admin
+          retention-days: 1
+
+  deploy_storefront:
+    name: Deploy Storefront (Manual Approval Only)
+    needs: test_and_build
+    if: ${{ success() && github.event_name == 'workflow_dispatch' && (inputs.target == 'both' || inputs.target == 'storefront') && needs.test_and_build.outputs.storefront == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+
+    steps:
+      - name: Download verified Storefront build
+        uses: actions/download-artifact@v4
+        with:
+          name: storefront-build
+          path: build/web
+
+      - name: Verify Storefront build files before deploy
+        shell: bash
+        run: |
+          test -f build/web/index.html
+          test -f build/web/_redirects
+          test -f build/web/_headers
+          test -f build/web/main.dart.js
 
       - name: Ensure Storefront Pages project exists
-        if: steps.targets.outputs.storefront == 'true'
         uses: cloudflare/wrangler-action@v4
         continue-on-error: true
         with:
@@ -130,7 +139,6 @@ jobs:
           command: pages project create alsadeeq-alsayfi --production-branch=main
 
       - name: Deploy Storefront to Cloudflare Pages
-        if: steps.targets.outputs.storefront == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -138,8 +146,31 @@ jobs:
           command: pages deploy build/web --project-name=alsadeeq-alsayfi --branch=main
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
 
+  deploy_admin:
+    name: Deploy Admin Portal (Manual Approval Only)
+    needs: test_and_build
+    if: ${{ success() && github.event_name == 'workflow_dispatch' && (inputs.target == 'both' || inputs.target == 'admin') && needs.test_and_build.outputs.admin == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+
+    steps:
+      - name: Download verified Admin build
+        uses: actions/download-artifact@v4
+        with:
+          name: admin-build
+          path: build/admin
+
+      - name: Verify Admin build files before deploy
+        shell: bash
+        run: |
+          test -f build/admin/index.html
+          test -f build/admin/_redirects
+          test -f build/admin/_headers
+          test -f build/admin/main.dart.js
+
       - name: Ensure Admin Portal Pages project exists
-        if: steps.targets.outputs.admin == 'true'
         uses: cloudflare/wrangler-action@v4
         continue-on-error: true
         with:
@@ -148,7 +179,6 @@ jobs:
           command: pages project create alsadeeq-alsayfi-admin --production-branch=main
 
       - name: Deploy Admin Portal to Cloudflare Pages
-        if: steps.targets.outputs.admin == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

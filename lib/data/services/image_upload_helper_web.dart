@@ -1,16 +1,15 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:typed_data';
-import 'package:image/image.dart' as img;
 import 'package:web/web.dart' as web;
+import 'image_upload_codec.dart';
 import 'image_upload_exception.dart';
 
-/// Fast, browser-native image picker and canvas compressor for Flutter Web.
-/// Avoids slow/buggy plugin canvas callbacks on mobile Safari, Android Chrome,
-/// and handles cancel/focus recovery cleanly across browsers.
+/// Fast, lossless-first browser image picker for Flutter Web.
+/// Reads original bytes cleanly first and only downscales if strictly
+/// required to fit [maxBase64Chars].
 Future<String?> pickAndEncodeImagePlatform({
-  int maxBase64Chars = 220000,
+  int maxBase64Chars = ImageUploadCodec.defaultMaxBase64Chars,
 }) async {
   final web.HTMLInputElement input = web.HTMLInputElement()
     ..type = 'file'
@@ -72,13 +71,29 @@ Future<String?> pickAndEncodeImagePlatform({
   final web.File? pickedFile = await completer.future;
   if (pickedFile == null) return null;
 
-  return _compressWebFile(pickedFile, maxBase64Chars: maxBase64Chars);
+  return _encodeWebFileLosslessFirst(pickedFile, maxBase64Chars: maxBase64Chars);
 }
 
-Future<String> _compressWebFile(
+Future<String> _encodeWebFileLosslessFirst(
   web.File file, {
   required int maxBase64Chars,
 }) async {
+  Uint8List? rawBytes;
+  try {
+    rawBytes = await _readFileBytes(file);
+    final untouched = ImageUploadCodec.tryEncodeUntouchedOriginal(
+      rawBytes,
+      fileName: file.name,
+      explicitMime: file.type,
+      maxBase64Chars: maxBase64Chars,
+    );
+    if (untouched != null) {
+      return untouched;
+    }
+  } catch (_) {
+    // Continue to browser canvas decode path if direct read fails
+  }
+
   final objectUrl = web.URL.createObjectURL(file);
   try {
     final imageElement = await _loadImageElement(objectUrl);
@@ -86,7 +101,7 @@ Future<String> _compressWebFile(
         file.name.toLowerCase().endsWith('.png');
 
     if (isPng) {
-      for (final maxDim in [820, 620]) {
+      for (final maxDim in [2400, 1920, 1440, 1080, 820]) {
         final pngCanvas = _drawToCanvas(
           imageElement,
           maxDimension: maxDim,
@@ -100,12 +115,14 @@ Future<String> _compressWebFile(
       }
     }
 
-    for (final step in [
-      (dim: 960, quality: 0.84),
-      (dim: 820, quality: 0.76),
+    for (final step in const [
+      (dim: 2400, quality: 0.94),
+      (dim: 2048, quality: 0.92),
+      (dim: 1600, quality: 0.90),
+      (dim: 1280, quality: 0.86),
+      (dim: 1080, quality: 0.82),
+      (dim: 860, quality: 0.76),
       (dim: 680, quality: 0.68),
-      (dim: 540, quality: 0.58),
-      (dim: 420, quality: 0.50),
     ]) {
       final canvas = _drawToCanvas(
         imageElement,
@@ -120,12 +137,21 @@ Future<String> _compressWebFile(
     }
 
     throw const ImageUploadException(
-      'حجم الصورة كبير جداً بعد الضغط، يرجى اختيار صورة أصغر.',
+      'حجم الصورة يتجاوز الحد المسموح بعد الضغط الآمن، يرجى اختيار صورة أصغر.',
     );
   } catch (e) {
     if (e is ImageUploadException) rethrow;
-    // Fallback to pure-Dart decoder for non-standard browser image streams
-    return _fallbackDecodeFile(file, maxBase64Chars: maxBase64Chars);
+    final bytes = rawBytes ?? await _readFileBytes(file);
+    final fallback = ImageUploadCodec.encodeBytesLosslessFirst(
+      bytes,
+      fileName: file.name,
+      explicitMime: file.type,
+      maxBase64Chars: maxBase64Chars,
+    );
+    if (fallback != null) return fallback;
+    throw const ImageUploadException(
+      'صيغة هذه الصورة غير مدعومة، يرجى اختيار صورة JPG أو PNG أو WebP.',
+    );
   } finally {
     web.URL.revokeObjectURL(objectUrl);
   }
@@ -167,6 +193,7 @@ web.HTMLCanvasElement _drawToCanvas(
 
   int targetW = origW;
   int targetH = origH;
+  // Never upscale low-resolution images.
   if (origW > maxDimension || origH > maxDimension) {
     if (origW >= origH) {
       targetW = maxDimension;
@@ -181,6 +208,8 @@ web.HTMLCanvasElement _drawToCanvas(
     ..width = targetW
     ..height = targetH;
   final ctx = canvas.context2D;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   if (fillWhiteBackground) {
     ctx.fillStyle = '#FFFFFF'.toJS;
     ctx.fillRect(0, 0, targetW.toDouble(), targetH.toDouble());
@@ -189,10 +218,7 @@ web.HTMLCanvasElement _drawToCanvas(
   return canvas;
 }
 
-Future<String> _fallbackDecodeFile(
-  web.File file, {
-  required int maxBase64Chars,
-}) async {
+Future<Uint8List> _readFileBytes(web.File file) async {
   final completer = Completer<Uint8List>();
   final reader = web.FileReader();
   reader.onloadend = (web.Event _) {
@@ -219,34 +245,5 @@ Future<String> _fallbackDecodeFile(
   if (rawBytes.isEmpty) {
     throw const ImageUploadException('الصورة المختارة فارغة.');
   }
-
-  final decoded = img.decodeImage(rawBytes);
-  if (decoded == null) {
-    throw const ImageUploadException(
-      'صيغة هذه الصورة غير مدعومة (مثل HEIC)، يرجى تحويلها إلى JPG أو PNG.',
-    );
-  }
-
-  for (final step in [
-    (dim: 820, quality: 80),
-    (dim: 640, quality: 70),
-    (dim: 480, quality: 60),
-  ]) {
-    final img.Image resized;
-    if (decoded.width <= step.dim && decoded.height <= step.dim) {
-      resized = decoded;
-    } else if (decoded.width >= decoded.height) {
-      resized = img.copyResize(decoded, width: step.dim);
-    } else {
-      resized = img.copyResize(decoded, height: step.dim);
-    }
-    final jpgBytes =
-        Uint8List.fromList(img.encodeJpg(resized, quality: step.quality));
-    final uri = 'data:image/jpeg;base64,${base64Encode(jpgBytes)}';
-    if (uri.length <= maxBase64Chars) return uri;
-  }
-
-  throw const ImageUploadException(
-    'حجم الصورة كبير جداً، يرجى اختيار صورة أصغر.',
-  );
+  return rawBytes;
 }
