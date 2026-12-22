@@ -6,7 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../mock_data/factory_data.dart';
 import '../models/category_model.dart';
 import '../models/product_model.dart';
+import '../models/site_content_model.dart';
+import '../models/subcategory_model.dart';
 import 'admin_auth_service.dart';
+import 'site_content_service.dart';
 
 class CatalogService extends ChangeNotifier {
   static final CatalogService _instance = CatalogService._internal();
@@ -15,15 +18,63 @@ class CatalogService extends ChangeNotifier {
   CatalogService._internal();
 
   static const String _categoriesKey = 'alsadeeq_categories_v6';
+  static const String _subcategoriesKey = 'alsadeeq_subcategories_v1';
   static const String _productsKey = 'alsadeeq_products_v4';
 
+  static const Set<String> coreCategoryIds = {
+    'air_conditioners',
+    'large_air_conditioners',
+    'refrigerators',
+    'boxes',
+    'electrical_industries',
+    'cable_trays',
+  };
+
+  static bool isCoreCategory(String id) => coreCategoryIds.contains(id);
+
   List<CategoryModel> _categories = [];
+  List<SubcategoryModel> _subcategories = [];
   List<ProductModel> _products = [];
   bool _isInitialized = false;
+  Future<void> Function(List<ContentRevisionModel> revisions)?
+      _debugBatchCommitOverride;
+
+  @visibleForTesting
+  void debugSetBatchCommitOverride(
+    Future<void> Function(List<ContentRevisionModel> revisions)? handler,
+  ) {
+    _debugBatchCommitOverride = handler;
+  }
 
   bool get isInitialized => _isInitialized;
   List<CategoryModel> get categories => List.unmodifiable(_categories);
+  List<CategoryModel> get visibleCategories =>
+      List.unmodifiable(_categories.where((c) => c.isVisible));
+  List<SubcategoryModel> get subcategories => List.unmodifiable(_subcategories);
   List<ProductModel> get products => List.unmodifiable(_products);
+
+  List<SubcategoryModel> getSubcategoriesByCategory(
+    String categoryId, {
+    bool visibleOnly = false,
+  }) {
+    return _subcategories
+        .where(
+          (s) =>
+              s.parentCategoryId == categoryId && (!visibleOnly || s.isVisible),
+        )
+        .toList();
+  }
+
+  SubcategoryModel? getSubcategoryById(String id) {
+    for (final s in _subcategories) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  List<ProductModel> getProductsBySubcategory(String subcategoryId) {
+    return _products.where((p) => p.subcategoryId == subcategoryId).toList();
+  }
 
   Future<void> init() async {
     if (_isInitialized) return;
@@ -32,15 +83,31 @@ class CatalogService extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       final catJson = prefs.getString(_categoriesKey);
+      final subJson = prefs.getString(_subcategoriesKey);
       final prodJson = prefs.getString(_productsKey);
 
       if (catJson != null && catJson.isNotEmpty) {
         final List decoded = jsonDecode(catJson);
-        _categories = decoded
-            .map((e) => CategoryModel.fromMap(Map<String, dynamic>.from(e)))
-            .toList();
+        _categories = _sortCategories(
+          decoded
+              .map((e) => CategoryModel.fromMap(Map<String, dynamic>.from(e)))
+              .toList(),
+        );
       } else {
-        _categories = List.from(FactoryData.categories);
+        _categories = _sortCategories(List.from(FactoryData.categories));
+      }
+
+      if (subJson != null && subJson.isNotEmpty) {
+        final List decoded = jsonDecode(subJson);
+        _subcategories = _sortSubcategories(
+          decoded
+              .map(
+                (e) => SubcategoryModel.fromMap(Map<String, dynamic>.from(e)),
+              )
+              .toList(),
+        );
+      } else {
+        _subcategories = [];
       }
 
       if (prodJson != null && prodJson.isNotEmpty) {
@@ -54,6 +121,7 @@ class CatalogService extends ChangeNotifier {
     } catch (e) {
       debugPrint('Error loading local cache: $e');
       _categories = List.from(FactoryData.categories);
+      _subcategories = [];
       _products = List.from(FactoryData.products);
     }
 
@@ -71,9 +139,20 @@ class CatalogService extends ChangeNotifier {
     };
     final sorted = List<CategoryModel>.from(list);
     sorted.sort((a, b) {
-      final oa = orderMap[a.id] ?? 9999;
-      final ob = orderMap[b.id] ?? 9999;
-      if (oa != ob) return oa.compareTo(ob);
+      final sa = a.sortOrder > 0 ? a.sortOrder : (1000 + (orderMap[a.id] ?? 999));
+      final sb = b.sortOrder > 0 ? b.sortOrder : (1000 + (orderMap[b.id] ?? 999));
+      if (sa != sb) return sa.compareTo(sb);
+      return a.id.compareTo(b.id);
+    });
+    return sorted;
+  }
+
+  List<SubcategoryModel> _sortSubcategories(List<SubcategoryModel> list) {
+    final sorted = List<SubcategoryModel>.from(list);
+    sorted.sort((a, b) {
+      final parentCmp = a.parentCategoryId.compareTo(b.parentCategoryId);
+      if (parentCmp != 0) return parentCmp;
+      if (a.sortOrder != b.sortOrder) return a.sortOrder.compareTo(b.sortOrder);
       return a.id.compareTo(b.id);
     });
     return sorted;
@@ -288,6 +367,22 @@ class CatalogService extends ChangeNotifier {
         debugPrint('Firestore categories stream error: $e');
       });
 
+      // Realtime listener for Subcategories (read-only for visitors)
+      FirebaseFirestore.instance
+          .collection('subcategories')
+          .snapshots()
+          .listen((snapshot) {
+        _subcategories = _sortSubcategories(
+          snapshot.docs
+              .map((doc) => SubcategoryModel.fromMap(doc.data()))
+              .toList(),
+        );
+        _saveToStorage();
+        notifyListeners();
+      }, onError: (e) {
+        debugPrint('Firestore subcategories stream error: $e');
+      });
+
       // Realtime listener for Products (read-only for storefront visitors)
       FirebaseFirestore.instance
           .collection('products')
@@ -443,9 +538,11 @@ class CatalogService extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       final catJson = jsonEncode(_categories.map((c) => c.toMap()).toList());
+      final subJson = jsonEncode(_subcategories.map((s) => s.toMap()).toList());
       final prodJson = jsonEncode(_products.map((p) => p.toMap()).toList());
 
       await prefs.setString(_categoriesKey, catJson);
+      await prefs.setString(_subcategoriesKey, subJson);
       await prefs.setString(_productsKey, prodJson);
     } catch (e) {
       debugPrint('Error saving catalog to storage: $e');
@@ -466,7 +563,7 @@ class CatalogService extends ChangeNotifier {
     if (e is FirebaseException && e.code == 'permission-denied') {
       return 'تم رفض العملية من خادم Firestore لعدم وجود صلاحية مدير معتمدة.';
     }
-    return 'تم الحفظ محلياً، ولكن تعذرت المزامنة مع السحابة: $e';
+    return 'تعذر الحفظ والمزامنة مع السحابة، لم يتم اعتماد التعديل: $e';
   }
 
   String? _requireAdminWriteAccess() {
@@ -474,27 +571,6 @@ class CatalogService extends ChangeNotifier {
       return 'غير مصرح: يجب تسجيل الدخول بحساب مدير معتمد لإجراء التعديلات.';
     }
     return null;
-  }
-
-  Future<String?> _syncDoc(
-    String collection,
-    String docId,
-    Map<String, dynamic> data, {
-    bool merge = false,
-  }) async {
-    if (Firebase.apps.isEmpty) return null;
-    final authErr = _requireAdminWriteAccess();
-    if (authErr != null) return authErr;
-    try {
-      await FirebaseFirestore.instance
-          .collection(collection)
-          .doc(docId)
-          .set(data, merge ? SetOptions(merge: true) : null);
-      return null;
-    } catch (e) {
-      debugPrint('Firestore $collection/$docId sync error: $e');
-      return _mapFirestoreError(e);
-    }
   }
 
   Future<String?> addCategory(CategoryModel category) async {
@@ -526,26 +602,511 @@ class CatalogService extends ChangeNotifier {
           category.iconCode.isNotEmpty ? category.iconCode : 'inventory_2',
       productCount: category.productCount,
       badge: category.badge,
+      sortOrder: category.sortOrder > 0
+          ? category.sortOrder
+          : (_categories.length + 1),
+      isVisible: category.isVisible,
     );
 
-    _categories.add(newCat);
-    await _saveToStorage();
-    notifyListeners();
+    final rev = SiteContentService.instance.buildRevision(
+      targetType: 'category',
+      targetKey: newCat.id,
+      pageId: 'category_page',
+      pageName: 'إضافة قسم رئيسي • ${newCat.title}',
+      beforeValue: '',
+      afterValue: jsonEncode(newCat.toMap()),
+    );
 
-    return _syncDoc('categories', newCat.id, newCat.toMap());
+    if (Firebase.apps.isNotEmpty || _debugBatchCommitOverride != null) {
+      try {
+        if (_debugBatchCommitOverride != null) {
+          await _debugBatchCommitOverride!([rev]);
+        } else {
+          final batch = FirebaseFirestore.instance.batch();
+          batch.set(
+            FirebaseFirestore.instance.collection('categories').doc(newCat.id),
+            newCat.toMap(),
+          );
+          batch.set(
+            FirebaseFirestore.instance
+                .collection('content_revisions')
+                .doc(rev.id),
+            rev.toMap(),
+          );
+          await batch.commit();
+        }
+      } catch (e) {
+        return _mapFirestoreError(e);
+      }
+    }
+
+    _categories = _sortCategories([..._categories, newCat]);
+    await _saveToStorage();
+    await SiteContentService.instance.prependRevisionsLocally([rev]);
+    notifyListeners();
+    return null;
   }
 
-  Future<String?> updateCategory(CategoryModel category) async {
+  Future<String?> updateCategory(
+    CategoryModel category, {
+    bool recordRevision = true,
+  }) async {
     final authErr = _requireAdminWriteAccess();
     if (authErr != null) return authErr;
     final index = _categories.indexWhere((c) => c.id == category.id);
     if (index == -1) return null;
 
+    final previous = _categories[index];
+    final rev = recordRevision
+        ? SiteContentService.instance.buildRevision(
+            targetType: 'category',
+            targetKey: category.id,
+            pageId: 'category_page',
+            pageName: 'قسم رئيسي • ${category.title}',
+            beforeValue: jsonEncode(previous.toMap()),
+            afterValue: jsonEncode(category.toMap()),
+          )
+        : null;
+
+    if (Firebase.apps.isNotEmpty || _debugBatchCommitOverride != null) {
+      try {
+        if (_debugBatchCommitOverride != null) {
+          await _debugBatchCommitOverride!(rev != null ? [rev] : []);
+        } else {
+          final batch = FirebaseFirestore.instance.batch();
+          batch.set(
+            FirebaseFirestore.instance.collection('categories').doc(category.id),
+            category.toMap(),
+            SetOptions(merge: true),
+          );
+          if (rev != null && rev.beforeValue != rev.afterValue) {
+            batch.set(
+              FirebaseFirestore.instance
+                  .collection('content_revisions')
+                  .doc(rev.id),
+              rev.toMap(),
+            );
+          }
+          await batch.commit();
+        }
+      } catch (e) {
+        return _mapFirestoreError(e);
+      }
+    }
+
     _categories[index] = category;
+    _categories = _sortCategories(_categories);
+    await _saveToStorage();
+    if (rev != null && rev.beforeValue != rev.afterValue) {
+      await SiteContentService.instance.prependRevisionsLocally([rev]);
+    }
+    notifyListeners();
+    return null;
+  }
+
+  Future<String?> toggleCategoryVisibility(String categoryId) async {
+    final cat = getCategoryById(categoryId);
+    if (cat == null) return null;
+    return updateCategory(cat.copyWith(isVisible: !cat.isVisible));
+  }
+
+  Future<String?> moveCategoryOrder(String categoryId, int delta) async {
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
+
+    final current = _sortCategories(_categories);
+    final idx = current.indexWhere((c) => c.id == categoryId);
+    if (idx == -1) return null;
+    final targetIdx = idx + delta;
+    if (targetIdx < 0 || targetIdx >= current.length) return null;
+
+    final beforeOrder = [
+      for (final c in current) {'id': c.id, 'sortOrder': c.sortOrder},
+    ];
+    final item = current.removeAt(idx);
+    current.insert(targetIdx, item);
+
+    final updated = <CategoryModel>[
+      for (int i = 0; i < current.length; i++)
+        current[i].copyWith(sortOrder: i + 1),
+    ];
+    final afterOrder = [
+      for (final c in updated) {'id': c.id, 'sortOrder': c.sortOrder},
+    ];
+    final rev = SiteContentService.instance.buildRevision(
+      targetType: 'category_order',
+      targetKey: categoryId,
+      pageId: 'category_page',
+      pageName: 'إعادة ترتيب الأقسام الرئيسية',
+      beforeValue: jsonEncode(beforeOrder),
+      afterValue: jsonEncode(afterOrder),
+    );
+
+    if (Firebase.apps.isNotEmpty || _debugBatchCommitOverride != null) {
+      try {
+        if (_debugBatchCommitOverride != null) {
+          await _debugBatchCommitOverride!([rev]);
+        } else {
+          final batch = FirebaseFirestore.instance.batch();
+          for (final cat in updated) {
+            batch.set(
+              FirebaseFirestore.instance.collection('categories').doc(cat.id),
+              {'sortOrder': cat.sortOrder},
+              SetOptions(merge: true),
+            );
+          }
+          batch.set(
+            FirebaseFirestore.instance
+                .collection('content_revisions')
+                .doc(rev.id),
+            rev.toMap(),
+          );
+          await batch.commit();
+        }
+      } catch (e) {
+        return _mapFirestoreError(e);
+      }
+    }
+
+    _categories = updated;
+    await _saveToStorage();
+    await SiteContentService.instance.prependRevisionsLocally([rev]);
+    notifyListeners();
+    return null;
+  }
+
+  // --- Subcategory Operations ---
+
+  Future<String?> addSubcategory(SubcategoryModel sub) async {
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
+
+    String uniqueId = sub.id.trim();
+    if (uniqueId.isEmpty) {
+      uniqueId = 'sub_${DateTime.now().millisecondsSinceEpoch}';
+    }
+    if (_subcategories.any((s) => s.id == uniqueId)) {
+      uniqueId = '${uniqueId}_${DateTime.now().millisecondsSinceEpoch}';
+    }
+
+    final siblings = getSubcategoriesByCategory(sub.parentCategoryId);
+    final newSub = sub.copyWith(
+      id: uniqueId,
+      sortOrder: sub.sortOrder > 0 ? sub.sortOrder : (siblings.length + 1),
+    );
+
+    final rev = SiteContentService.instance.buildRevision(
+      targetType: 'subcategory',
+      targetKey: newSub.id,
+      pageId: 'category_page',
+      pageName: 'إضافة قسم فرعي • ${newSub.title}',
+      beforeValue: '',
+      afterValue: jsonEncode(newSub.toMap()),
+    );
+
+    if (Firebase.apps.isNotEmpty || _debugBatchCommitOverride != null) {
+      try {
+        if (_debugBatchCommitOverride != null) {
+          await _debugBatchCommitOverride!([rev]);
+        } else {
+          final batch = FirebaseFirestore.instance.batch();
+          batch.set(
+            FirebaseFirestore.instance
+                .collection('subcategories')
+                .doc(newSub.id),
+            newSub.toMap(),
+          );
+          batch.set(
+            FirebaseFirestore.instance
+                .collection('content_revisions')
+                .doc(rev.id),
+            rev.toMap(),
+          );
+          await batch.commit();
+        }
+      } catch (e) {
+        return _mapFirestoreError(e);
+      }
+    }
+
+    _subcategories = _sortSubcategories([..._subcategories, newSub]);
+    await _saveToStorage();
+    await SiteContentService.instance.prependRevisionsLocally([rev]);
+    notifyListeners();
+    return null;
+  }
+
+  Future<String?> updateSubcategory(
+    SubcategoryModel sub, {
+    bool recordRevision = true,
+  }) async {
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
+    final idx = _subcategories.indexWhere((s) => s.id == sub.id);
+    if (idx == -1) return null;
+
+    final previous = _subcategories[idx];
+    final rev = recordRevision
+        ? SiteContentService.instance.buildRevision(
+            targetType: 'subcategory',
+            targetKey: sub.id,
+            pageId: 'category_page',
+            pageName: 'قسم فرعي • ${sub.title}',
+            beforeValue: jsonEncode(previous.toMap()),
+            afterValue: jsonEncode(sub.toMap()),
+          )
+        : null;
+
+    if (Firebase.apps.isNotEmpty || _debugBatchCommitOverride != null) {
+      try {
+        if (_debugBatchCommitOverride != null) {
+          await _debugBatchCommitOverride!(rev != null ? [rev] : []);
+        } else {
+          final batch = FirebaseFirestore.instance.batch();
+          batch.set(
+            FirebaseFirestore.instance.collection('subcategories').doc(sub.id),
+            sub.toMap(),
+            SetOptions(merge: true),
+          );
+          if (rev != null && rev.beforeValue != rev.afterValue) {
+            batch.set(
+              FirebaseFirestore.instance
+                  .collection('content_revisions')
+                  .doc(rev.id),
+              rev.toMap(),
+            );
+          }
+          await batch.commit();
+        }
+      } catch (e) {
+        return _mapFirestoreError(e);
+      }
+    }
+
+    _subcategories[idx] = sub;
+    _subcategories = _sortSubcategories(_subcategories);
+    await _saveToStorage();
+    if (rev != null && rev.beforeValue != rev.afterValue) {
+      await SiteContentService.instance.prependRevisionsLocally([rev]);
+    }
+    notifyListeners();
+    return null;
+  }
+
+  Future<String?> toggleSubcategoryVisibility(String subId) async {
+    final sub = getSubcategoryById(subId);
+    if (sub == null) return null;
+    return updateSubcategory(sub.copyWith(isVisible: !sub.isVisible));
+  }
+
+  Future<String?> moveSubcategoryOrder(String subId, int delta) async {
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
+    final target = getSubcategoryById(subId);
+    if (target == null) return null;
+
+    final siblings = getSubcategoriesByCategory(target.parentCategoryId);
+    final idx = siblings.indexWhere((s) => s.id == subId);
+    if (idx == -1) return null;
+    final nextIdx = idx + delta;
+    if (nextIdx < 0 || nextIdx >= siblings.length) return null;
+
+    final item = siblings.removeAt(idx);
+    siblings.insert(nextIdx, item);
+
+    final updatedSiblings = <SubcategoryModel>[
+      for (int i = 0; i < siblings.length; i++)
+        siblings[i].copyWith(sortOrder: i + 1),
+    ];
+
+    if (Firebase.apps.isNotEmpty || _debugBatchCommitOverride != null) {
+      try {
+        if (_debugBatchCommitOverride != null) {
+          await _debugBatchCommitOverride!([]);
+        } else {
+          final batch = FirebaseFirestore.instance.batch();
+          for (final s in updatedSiblings) {
+            batch.set(
+              FirebaseFirestore.instance.collection('subcategories').doc(s.id),
+              {'sortOrder': s.sortOrder},
+              SetOptions(merge: true),
+            );
+          }
+          await batch.commit();
+        }
+      } catch (e) {
+        return _mapFirestoreError(e);
+      }
+    }
+
+    for (final updated in updatedSiblings) {
+      final globalIdx = _subcategories.indexWhere((s) => s.id == updated.id);
+      if (globalIdx != -1) {
+        _subcategories[globalIdx] = updated;
+      }
+    }
+    _subcategories = _sortSubcategories(_subcategories);
+    await _saveToStorage();
+    notifyListeners();
+    return null;
+  }
+
+  /// Moves a subcategory to a different parent main category while preserving
+  /// and updating the parent categoryId of all linked products atomically.
+  Future<String?> moveSubcategoryToParent(
+    String subId,
+    String targetCategoryId,
+  ) async {
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
+    final sub = getSubcategoryById(subId);
+    if (sub == null || sub.parentCategoryId == targetCategoryId) return null;
+    if (getCategoryById(targetCategoryId) == null) {
+      return 'القسم الرئيسي الهدف غير موجود.';
+    }
+
+    final previousSubJson = jsonEncode(sub.toMap());
+    final targetSiblings = getSubcategoriesByCategory(targetCategoryId);
+    final movedSub = sub.copyWith(
+      parentCategoryId: targetCategoryId,
+      sortOrder: targetSiblings.length + 1,
+    );
+
+    final nextSubcategories = List<SubcategoryModel>.from(_subcategories);
+    final subIdx = nextSubcategories.indexWhere((s) => s.id == subId);
+    nextSubcategories[subIdx] = movedSub;
+
+    final nextProducts = List<ProductModel>.from(_products);
+    final List<ProductModel> updatedProducts = [];
+    for (int i = 0; i < nextProducts.length; i++) {
+      if (nextProducts[i].subcategoryId == subId) {
+        final nextProd = nextProducts[i].copyWith(categoryId: targetCategoryId);
+        nextProducts[i] = nextProd;
+        updatedProducts.add(nextProd);
+      }
+    }
+
+    final nextCategories = List<CategoryModel>.from(_categories);
+    final Map<String, int> updatedParentCounts = {};
+    for (int i = 0; i < nextCategories.length; i++) {
+      final cid = nextCategories[i].id;
+      if (cid == sub.parentCategoryId || cid == targetCategoryId) {
+        final count = nextProducts.where((p) => p.categoryId == cid).length;
+        nextCategories[i] = nextCategories[i].copyWith(productCount: count);
+        updatedParentCounts[cid] = count;
+      }
+    }
+
+    final rev = SiteContentService.instance.buildRevision(
+      targetType: 'subcategory',
+      targetKey: movedSub.id,
+      pageId: 'category_page',
+      pageName: 'نقل قسم فرعي • ${movedSub.title}',
+      beforeValue: previousSubJson,
+      afterValue: jsonEncode(movedSub.toMap()),
+    );
+
+    if (Firebase.apps.isNotEmpty || _debugBatchCommitOverride != null) {
+      try {
+        if (_debugBatchCommitOverride != null) {
+          await _debugBatchCommitOverride!([rev]);
+        } else {
+          final batch = FirebaseFirestore.instance.batch();
+          batch.set(
+            FirebaseFirestore.instance
+                .collection('subcategories')
+                .doc(movedSub.id),
+            movedSub.toMap(),
+            SetOptions(merge: true),
+          );
+          for (final prod in updatedProducts) {
+            batch.set(
+              FirebaseFirestore.instance.collection('products').doc(prod.id),
+              {'categoryId': targetCategoryId},
+              SetOptions(merge: true),
+            );
+          }
+          for (final entry in updatedParentCounts.entries) {
+            batch.set(
+              FirebaseFirestore.instance.collection('categories').doc(entry.key),
+              {'productCount': entry.value},
+              SetOptions(merge: true),
+            );
+          }
+          batch.set(
+            FirebaseFirestore.instance
+                .collection('content_revisions')
+                .doc(rev.id),
+            rev.toMap(),
+          );
+          await batch.commit();
+        }
+      } catch (e) {
+        return _mapFirestoreError(e);
+      }
+    }
+
+    // Mutate memory & cache ONLY after atomic batch commit succeeds
+    _subcategories = _sortSubcategories(nextSubcategories);
+    _products = nextProducts;
+    _categories = nextCategories;
+    await _saveToStorage();
+    await SiteContentService.instance.prependRevisionsLocally([rev]);
+    notifyListeners();
+    return null;
+  }
+
+  Future<String?> deleteSubcategory(String subId) async {
+    final authErr = _requireAdminWriteAccess();
+    if (authErr != null) return authErr;
+    final sub = getSubcategoryById(subId);
+    if (sub == null) return null;
+
+    _subcategories.removeWhere((s) => s.id == subId);
+    final List<ProductModel> detachedProducts = [];
+    for (int i = 0; i < _products.length; i++) {
+      if (_products[i].subcategoryId == subId) {
+        final next = _products[i].copyWith(subcategoryId: '');
+        _products[i] = next;
+        detachedProducts.add(next);
+      }
+    }
+
     await _saveToStorage();
     notifyListeners();
 
-    return _syncDoc('categories', category.id, category.toMap(), merge: true);
+    if (Firebase.apps.isEmpty) return null;
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+      batch.delete(
+        FirebaseFirestore.instance.collection('subcategories').doc(subId),
+      );
+      for (final prod in detachedProducts) {
+        batch.set(
+          FirebaseFirestore.instance.collection('products').doc(prod.id),
+          {'subcategoryId': ''},
+          SetOptions(merge: true),
+        );
+      }
+      await batch.commit();
+      return null;
+    } catch (e) {
+      return _mapFirestoreError(e);
+    }
+  }
+
+  Future<String?> restoreEntityRevision(ContentRevisionModel revision) async {
+    if (revision.beforeValue.trim().isEmpty) {
+      return 'لا توجد قيمة سابقة قابلة للاستعادة لهذا السجل.';
+    }
+    final decoded = jsonDecode(revision.beforeValue) as Map<String, dynamic>;
+    if (revision.targetType == 'category') {
+      return updateCategory(CategoryModel.fromMap(decoded));
+    }
+    if (revision.targetType == 'subcategory') {
+      return updateSubcategory(SubcategoryModel.fromMap(decoded));
+    }
+    return 'نوع السجل غير مدعوم للاستعادة.';
   }
 
   Future<String?> deleteCategory(String categoryId) async {
@@ -553,7 +1114,10 @@ class CatalogService extends ChangeNotifier {
     if (authErr != null) return authErr;
     final removedProducts =
         _products.where((p) => p.categoryId == categoryId).toList();
+    final removedSubs =
+        _subcategories.where((s) => s.parentCategoryId == categoryId).toList();
     _categories.removeWhere((c) => c.id == categoryId);
+    _subcategories.removeWhere((s) => s.parentCategoryId == categoryId);
     _products.removeWhere((p) => p.categoryId == categoryId);
     await _saveToStorage();
     notifyListeners();
@@ -566,6 +1130,12 @@ class CatalogService extends ChangeNotifier {
           .collection('categories')
           .doc(categoryId)
           .delete();
+      for (final sub in removedSubs) {
+        await FirebaseFirestore.instance
+            .collection('subcategories')
+            .doc(sub.id)
+            .delete();
+      }
       for (final prod in removedProducts) {
         await _deleteProductMediaChunks(prod.id);
         await FirebaseFirestore.instance
@@ -620,6 +1190,7 @@ class CatalogService extends ChangeNotifier {
       specifications: product.specifications,
       isFeatured: product.isFeatured,
       badge: product.badge,
+      subcategoryId: product.subcategoryId,
     );
 
     _products.add(newProduct);
@@ -628,18 +1199,10 @@ class CatalogService extends ChangeNotifier {
     final catIndex = _categories.indexWhere((c) => c.id == product.categoryId);
     if (catIndex != -1) {
       final oldCat = _categories[catIndex];
-      _categories[catIndex] = CategoryModel(
-        id: oldCat.id,
-        title: oldCat.title,
-        showcaseTitle: oldCat.showcaseTitle,
-        description: oldCat.description,
-        imageUrl: oldCat.imageUrl,
-        trioImages: oldCat.trioImages,
-        iconCode: oldCat.iconCode,
+      _categories[catIndex] = oldCat.copyWith(
         productCount: oldCat.productCount + 1,
-        badge: oldCat.badge,
       );
-      updateCategory(_categories[catIndex]);
+      updateCategory(_categories[catIndex], recordRevision: false);
     }
 
     await _saveToStorage();
@@ -673,18 +1236,10 @@ class CatalogService extends ChangeNotifier {
     if (catIndex != -1) {
       final oldCat = _categories[catIndex];
       if (oldCat.productCount > 0) {
-        _categories[catIndex] = CategoryModel(
-          id: oldCat.id,
-          title: oldCat.title,
-          showcaseTitle: oldCat.showcaseTitle,
-          description: oldCat.description,
-          imageUrl: oldCat.imageUrl,
-          trioImages: oldCat.trioImages,
-          iconCode: oldCat.iconCode,
+        _categories[catIndex] = oldCat.copyWith(
           productCount: oldCat.productCount - 1,
-          badge: oldCat.badge,
         );
-        await updateCategory(_categories[catIndex]);
+        await updateCategory(_categories[catIndex], recordRevision: false);
       }
     }
 

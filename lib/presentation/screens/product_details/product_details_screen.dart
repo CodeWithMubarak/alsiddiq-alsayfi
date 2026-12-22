@@ -5,6 +5,7 @@ import '../../../core/constants/app_strings.dart';
 import '../../../data/mock_data/factory_data.dart';
 import '../../../data/models/product_model.dart';
 import '../../../data/services/catalog_service.dart';
+import '../../../data/services/site_content_service.dart';
 import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/studio_image_viewer.dart';
@@ -22,11 +23,15 @@ class ProductDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: CatalogService.instance,
+      listenable: Listenable.merge([
+        CatalogService.instance,
+        SiteContentService.instance,
+      ]),
       builder: (context, _) {
         final product = CatalogService.instance.getProductById(productId) ??
             FactoryData.getProductById(productId);
         final isDesktop = ResponsiveLayout.isDesktop(context);
+        final content = SiteContentService.instance;
 
         if (product == null) {
           return Center(
@@ -38,14 +43,19 @@ class ProductDetailsScreen extends StatelessWidget {
                   const Icon(Icons.inventory_2_outlined,
                       size: 64, color: AppColors.secondaryBrown),
                   const SizedBox(height: 16),
-                  const Text(
-                    'المنتج غير موجود',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  Text(
+                    content.text('productNotFoundMsg', 'المنتج غير موجود'),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton(
                     onPressed: () => onNavigate('/'),
-                    child: const Text(AppStrings.backToHome),
+                    child: Text(
+                      content.text('backToHome', AppStrings.backToHome),
+                    ),
                   ),
                 ],
               ),
@@ -75,7 +85,9 @@ class ProductDetailsScreen extends StatelessWidget {
       children: [
         TextButton(
           onPressed: () => onNavigate('/'),
-          child: const Text(AppStrings.backToHome),
+          child: Text(
+            SiteContentService.instance.text('backToHome', AppStrings.backToHome),
+          ),
         ),
         const Text(' / '),
         if (category != null) ...[
@@ -223,7 +235,7 @@ class ProductDetailsScreen extends StatelessWidget {
                                                 ),
                                               ),
                                               child: Text(
-                                                '${AppStrings.productCode}${product.code}',
+                                                '${SiteContentService.instance.text('productCodePrefix', AppStrings.productCode)}${product.code}',
                                                 style: const TextStyle(
                                                   color: AppColors.primaryGreen,
                                                   fontWeight: FontWeight.bold,
@@ -318,18 +330,45 @@ class ProductDetailsScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      child: Column(
+                      child: Builder(
+                        builder: (context) {
+                          final content = SiteContentService.instance;
+                          final wa1 = content.nonEmptyText(
+                            'whatsappPrimary',
+                            '777416219',
+                          );
+                          final wa2 = content.nonEmptyText(
+                            'whatsappSecondary',
+                            '780461000',
+                          );
+                          final tel1 = content.nonEmptyText(
+                            'landlinePrimary',
+                            '05 416219',
+                          );
+                          final tel2 = content.nonEmptyText(
+                            'landlineSecondary',
+                            '05 461000',
+                          );
+                          final cleanWa1 = wa1.replaceAll(RegExp(r'\s+'), '');
+                          final cleanWa2 = wa2.replaceAll(RegExp(r'\s+'), '');
+                          final cleanTel1 = tel1.replaceAll(RegExp(r'\s+'), '');
+                          final cleanTel2 = tel2.replaceAll(RegExp(r'\s+'), '');
+
+                          return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
                             children: [
-                              Icon(Icons.support_agent_rounded,
+                              const Icon(Icons.support_agent_rounded,
                                   color: Colors.white, size: 26),
-                              SizedBox(width: 10),
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  'للاستفسار والطلب المباشر',
-                                  style: TextStyle(
+                                  content.text(
+                                    'directInquiryTitle',
+                                    'للاستفسار والطلب المباشر',
+                                  ),
+                                  style: const TextStyle(
                                     fontSize: 20,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
@@ -340,7 +379,7 @@ class ProductDetailsScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'للاستفسار عن السعر والتفاصيل أو طلب ${product.name}، تواصل معنا مباشرة عبر الواتساب أو بالاتصال بالأرقام التالية:',
+                            '${content.text('directInquirySubtitle', 'للاستفسار عن السعر والتفاصيل أو طلب المنتج، تواصل معنا مباشرة عبر الواتساب أو بالاتصال بالأرقام التالية:')} (${product.name})',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 14.5,
@@ -354,11 +393,11 @@ class ProductDetailsScreen extends StatelessWidget {
                             children: [
                               ElevatedButton.icon(
                                 onPressed: () => _launchExternalUri(
-                                  'https://wa.me/967777416219?text=$whatsappMsg',
+                                  'https://wa.me/967$cleanWa1?text=$whatsappMsg',
                                 ),
                                 icon: const Icon(Icons.chat_rounded,
                                     color: Colors.white),
-                                label: const Text('واتساب: 777416219'),
+                                label: Text('واتساب: $wa1'),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFF25D366),
                                   foregroundColor: Colors.white,
@@ -370,11 +409,11 @@ class ProductDetailsScreen extends StatelessWidget {
                               ),
                               ElevatedButton.icon(
                                 onPressed: () => _launchExternalUri(
-                                  'https://wa.me/967780461000?text=$whatsappMsg',
+                                  'https://wa.me/967$cleanWa2?text=$whatsappMsg',
                                 ),
                                 icon: const Icon(Icons.chat_rounded,
                                     color: Colors.white),
-                                label: const Text('واتساب: 780461000'),
+                                label: Text('واتساب: $wa2'),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFF128C7E),
                                   foregroundColor: Colors.white,
@@ -386,10 +425,10 @@ class ProductDetailsScreen extends StatelessWidget {
                               ),
                               OutlinedButton.icon(
                                 onPressed: () =>
-                                    _launchExternalUri('tel:777416219'),
+                                    _launchExternalUri('tel:$cleanWa1'),
                                 icon: const Icon(Icons.phone_rounded,
                                     color: Colors.white),
-                                label: const Text('اتصال: 777416219'),
+                                label: Text('اتصال: $wa1'),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: Colors.white,
                                   side: const BorderSide(color: Colors.white70),
@@ -401,10 +440,10 @@ class ProductDetailsScreen extends StatelessWidget {
                               ),
                               OutlinedButton.icon(
                                 onPressed: () =>
-                                    _launchExternalUri('tel:780461000'),
+                                    _launchExternalUri('tel:$cleanWa2'),
                                 icon: const Icon(Icons.phone_rounded,
                                     color: Colors.white),
-                                label: const Text('اتصال: 780461000'),
+                                label: Text('اتصال: $wa2'),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: Colors.white,
                                   side: const BorderSide(color: Colors.white70),
@@ -416,10 +455,10 @@ class ProductDetailsScreen extends StatelessWidget {
                               ),
                               OutlinedButton.icon(
                                 onPressed: () =>
-                                    _launchExternalUri('tel:05416219'),
+                                    _launchExternalUri('tel:$cleanTel1'),
                                 icon: const Icon(Icons.call_rounded,
                                     color: Colors.white),
-                                label: const Text('هاتف: 05 416219'),
+                                label: Text('هاتف: $tel1'),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: Colors.white,
                                   side: const BorderSide(color: Colors.white54),
@@ -431,10 +470,10 @@ class ProductDetailsScreen extends StatelessWidget {
                               ),
                               OutlinedButton.icon(
                                 onPressed: () =>
-                                    _launchExternalUri('tel:05461000'),
+                                    _launchExternalUri('tel:$cleanTel2'),
                                 icon: const Icon(Icons.call_rounded,
                                     color: Colors.white),
-                                label: const Text('هاتف: 05 461000'),
+                                label: Text('هاتف: $tel2'),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: Colors.white,
                                   side: const BorderSide(color: Colors.white54),
@@ -447,6 +486,8 @@ class ProductDetailsScreen extends StatelessWidget {
                             ],
                           ),
                         ],
+                      );
+                        },
                       ),
                     ),
                   ),
@@ -492,13 +533,16 @@ class ProductDetailsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            children: const [
-              Icon(Icons.tune_rounded, color: AppColors.primaryGreen),
-              SizedBox(width: 10),
+            children: [
+              const Icon(Icons.tune_rounded, color: AppColors.primaryGreen),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  AppStrings.technicalSpecs,
-                  style: TextStyle(
+                  SiteContentService.instance.text(
+                    'technicalSpecsTitle',
+                    AppStrings.technicalSpecs,
+                  ),
+                  style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textBlack,

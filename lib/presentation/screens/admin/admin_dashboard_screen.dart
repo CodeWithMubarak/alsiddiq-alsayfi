@@ -5,9 +5,13 @@ import '../../../data/models/product_model.dart';
 import '../../../data/services/admin_auth_service.dart';
 import '../../../data/services/catalog_service.dart';
 import '../../../data/services/image_upload_helper.dart';
+import '../../../data/services/site_content_service.dart';
 import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
+import 'admin_categories_manager.dart';
 import 'admin_login_screen.dart';
+import 'admin_revisions_tab.dart';
+import 'admin_site_content_tab.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final Function(String route) onNavigate;
@@ -34,7 +38,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _catalog.addListener(_onCatalogChanged);
   }
 
@@ -83,7 +87,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     // 2. Overview Stats Cards
                     _buildStatsGrid(context, isDesktop),
 
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 18),
+
+                    // 2.5 Highlighted Site Content Management Card
+                    _buildSiteContentFeatureCard(isDesktop),
+
+                    const SizedBox(height: 24),
 
                     // 3. Tabs Navigation
                     _buildTabBar(),
@@ -94,9 +103,27 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     AnimatedBuilder(
                       animation: _tabController,
                       builder: (context, _) {
-                        return _tabController.index == 0
-                            ? _buildCategoriesSection(isDesktop)
-                            : _buildProductsSection(isDesktop);
+                        switch (_tabController.index) {
+                          case 0:
+                            return AdminCategoriesManager(
+                              onOpenCategoryDialog: (cat) =>
+                                  _openCategoryDialog(context, category: cat),
+                              onStatus: _showStatusSnack,
+                            );
+                          case 1:
+                            return _buildProductsSection(isDesktop);
+                          case 2:
+                            return AdminSiteContentTab(
+                              isDesktop: isDesktop,
+                              onStatus: _showStatusSnack,
+                            );
+                          case 3:
+                            return AdminRevisionsTab(
+                              onStatus: _showStatusSnack,
+                            );
+                          default:
+                            return const SizedBox.shrink();
+                        }
                       },
                     ),
 
@@ -345,6 +372,112 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     );
   }
 
+  // --- 2.5 Highlighted Site Content Management Card ---
+  Widget _buildSiteContentFeatureCard(bool isDesktop) {
+    final fieldsCount = SiteContentService.textFields.length;
+    final mediaCount = SiteContentService.mediaSlots.length;
+    final revsCount = SiteContentService.instance.revisions.length;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(isDesktop ? 22 : 16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFFF0FDF4), Color(0xFFFFFFFF)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppColors.primaryGreen.withAlpha(90),
+          width: 1.3,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryGreen.withAlpha(14),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 14,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: isDesktop ? 600 : 340),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryGreen.withAlpha(24),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.edit_note_rounded,
+                    color: AppColors.primaryGreenDark,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'إدارة محتوى الموقع',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'تحكم مباشر في $fieldsCount نصاً و$mediaCount مساحات صور عبر 6 صفحات ($revsCount تعديلات مسجلة)',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: Color(0xFF475569),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              ElevatedButton.icon(
+                onPressed: () => _tabController.animateTo(2),
+                icon: const Icon(Icons.tune_rounded, size: 17),
+                label: const Text('فتح محرر النصوص والصور'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryGreen,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _tabController.animateTo(3),
+                icon: const Icon(Icons.history_rounded, size: 17),
+                label: const Text('سجل التعديلات'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   // --- 3. Tab Bar ---
   Widget _buildTabBar() {
     return Container(
@@ -355,186 +488,32 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
       ),
       child: TabBar(
         controller: _tabController,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
         labelColor: AppColors.primaryGreen,
         unselectedLabelColor: const Color(0xFF64748B),
         indicatorColor: AppColors.primaryGreen,
         indicatorWeight: 3,
-        labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+        labelStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
         tabs: const [
           Tab(
             icon: Icon(Icons.view_quilt_rounded),
-            text: 'الأقسام الرئيسية',
+            text: 'الأقسام الرئيسية والفرعية',
           ),
           Tab(
             icon: Icon(Icons.inventory_rounded),
             text: 'إدارة المنتجات',
           ),
+          Tab(
+            icon: Icon(Icons.web_rounded),
+            text: 'إدارة محتوى الموقع',
+          ),
+          Tab(
+            icon: Icon(Icons.history_rounded),
+            text: 'سجل التعديلات',
+          ),
         ],
       ),
-    );
-  }
-
-  // --- 4. Categories Section ---
-  Widget _buildCategoriesSection(bool isDesktop) {
-    final categories = _catalog.categories;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            Text(
-              'قائمة الأقسام الرئيسية (${categories.length})',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF0F172A),
-              ),
-            ),
-            ElevatedButton.icon(
-              onPressed: () => _openCategoryDialog(context),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('إضافة قسم رئيسي جديد'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGreen,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: categories.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            final cat = categories[index];
-            final prodCount = _catalog.getProductsByCategory(cat.id).length;
-
-            return Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.borderLight),
-              ),
-              child: Row(
-                children: [
-                  // Category Thumbnail
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      width: 70,
-                      height: 70,
-                      color: const Color(0xFFF1F5F9),
-                      child: ProductImageView(
-                        imageUrl: cat.imageUrl,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-
-                  // Category Info
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              cat.title,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF0F172A),
-                              ),
-                            ),
-                            if (cat.badge.isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryGreen.withAlpha(20),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  cat.badge,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.primaryGreenDark,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          cat.description,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'المعرف: ${cat.id}  •  عدد المنتجات: $prodCount',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF94A3B8),
-                            fontFamily: 'monospace',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Actions
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => _openCategoryDialog(context, category: cat),
-                        icon: const Icon(Icons.edit_outlined, size: 20),
-                        color: const Color(0xFF2563EB),
-                        tooltip: 'تعديل القسم',
-                      ),
-                      IconButton(
-                        onPressed: () => _confirmDeleteCategory(context, cat),
-                        icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                        color: const Color(0xFFDC2626),
-                        tooltip: 'حذف القسم',
-                      ),
-                      IconButton(
-                        onPressed: () => widget.onNavigate('/category/${cat.id}'),
-                        icon: const Icon(Icons.open_in_new_rounded, size: 20),
-                        color: const Color(0xFF059669),
-                        tooltip: 'عرض في المتجر',
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ],
     );
   }
 
@@ -1212,6 +1191,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                         iconCode: category?.iconCode ?? 'inventory_2',
                         productCount: category?.productCount ?? 0,
                         badge: badgeCtrl.text.trim(),
+                        sortOrder: category?.sortOrder ?? 0,
+                        isVisible: category?.isVisible ?? true,
                       );
 
                       final String? syncError = isEdit
@@ -1275,12 +1256,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         (_catalog.categories.isNotEmpty
             ? _catalog.categories.first.id
             : 'air_conditioners');
+    String selectedSubcategory = product?.subcategoryId ?? '';
     bool isFeatured = product?.isFeatured ?? false;
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
+        builder: (ctx, setDialogState) {
+          final subsForCategory =
+              _catalog.getSubcategoriesByCategory(selectedCategory);
+          final effectiveSubValue =
+              subsForCategory.any((s) => s.id == selectedSubcategory)
+                  ? selectedSubcategory
+                  : '';
+
+          return AlertDialog(
           title: Text(isEdit ? 'تعديل المنتج' : 'إضافة منتج أساسي أو فرعي جديد'),
           content: SizedBox(
             width: 580,
@@ -1303,10 +1293,38 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                         .toList(),
                     onChanged: (val) {
                       if (val != null) {
-                        setDialogState(() => selectedCategory = val);
+                        setDialogState(() {
+                          selectedCategory = val;
+                          selectedSubcategory = '';
+                        });
                       }
                     },
                   ),
+                  if (subsForCategory.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: effectiveSubValue,
+                      decoration: const InputDecoration(
+                        labelText: 'القسم الفرعي (اختياري)',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('بدون قسم فرعي محدد'),
+                        ),
+                        ...subsForCategory.map(
+                          (s) => DropdownMenuItem(
+                            value: s.id,
+                            child: Text(s.title),
+                          ),
+                        ),
+                      ],
+                      onChanged: (val) {
+                        setDialogState(() => selectedSubcategory = val ?? '');
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 12),
 
                   TextField(
@@ -1700,6 +1718,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                         },
                         isFeatured: isFeatured,
                         badge: badgeCtrl.text.trim(),
+                        subcategoryId: effectiveSubValue,
                       );
 
                       final String? syncError = isEdit
@@ -1729,30 +1748,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  // --- Confirm Deletions ---
-  void _confirmDeleteCategory(BuildContext context, CategoryModel cat) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('تأكيد حذف القسم'),
-        content: Text('هل أنت متأكد من حذف قسم "${cat.title}" وجميع المنتجات المرتبطة به؟'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              final err = await _catalog.deleteCategory(cat.id);
-              if (err != null) _showStatusSnack(err, isError: true);
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
-            child: const Text('نعم، احذف', style: TextStyle(color: Colors.white)),
-          ),
-        ],
+        );
+      },
       ),
     );
   }

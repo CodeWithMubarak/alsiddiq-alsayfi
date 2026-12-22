@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../data/mock_data/factory_data.dart';
+import '../../../data/models/category_model.dart';
 import '../../../data/models/product_model.dart';
+import '../../../data/models/subcategory_model.dart';
 import '../../../data/services/catalog_service.dart';
+import '../../../data/services/site_content_service.dart';
 import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
 
-class CategoryScreen extends StatelessWidget {
+class CategoryScreen extends StatefulWidget {
   final String categoryId;
   final Function(String route) onNavigate;
 
@@ -18,15 +21,35 @@ class CategoryScreen extends StatelessWidget {
   });
 
   @override
+  State<CategoryScreen> createState() => _CategoryScreenState();
+}
+
+class _CategoryScreenState extends State<CategoryScreen> {
+  String? _selectedSubcategoryId;
+
+  @override
+  void didUpdateWidget(covariant CategoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.categoryId != widget.categoryId) {
+      _selectedSubcategoryId = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: CatalogService.instance,
+      listenable: Listenable.merge([
+        CatalogService.instance,
+        SiteContentService.instance,
+      ]),
       builder: (context, _) {
-        final category = CatalogService.instance.getCategoryById(categoryId) ??
-            FactoryData.getCategoryById(categoryId);
+        final content = SiteContentService.instance;
+        final category =
+            CatalogService.instance.getCategoryById(widget.categoryId) ??
+                FactoryData.getCategoryById(widget.categoryId);
         final isDesktop = ResponsiveLayout.isDesktop(context);
 
-        if (category == null) {
+        if (category == null || !category.isVisible) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(60.0),
@@ -36,14 +59,22 @@ class CategoryScreen extends StatelessWidget {
                   const Icon(Icons.warning_amber_rounded,
                       size: 64, color: AppColors.secondaryBrown),
                   const SizedBox(height: 16),
-                  const Text(
-                    'القسم غير موجود أو قيد التحديث',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  Text(
+                    content.text(
+                      'categoryNotFoundMsg',
+                      'القسم غير موجود أو قيد التحديث',
+                    ),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: () => onNavigate('/'),
-                    child: const Text(AppStrings.backToHome),
+                    onPressed: () => widget.onNavigate('/'),
+                    child: Text(
+                      content.text('backToHome', AppStrings.backToHome),
+                    ),
                   ),
                 ],
               ),
@@ -51,19 +82,39 @@ class CategoryScreen extends StatelessWidget {
           );
         }
 
-        // Isolate products strictly belonging to this category
-        final products =
-            CatalogService.instance.getProductsByCategory(categoryId);
+        final subcategories = CatalogService.instance
+            .getSubcategoriesByCategory(widget.categoryId, visibleOnly: true);
+        final effectiveSubId = subcategories.any((s) => s.id == _selectedSubcategoryId)
+            ? _selectedSubcategoryId
+            : null;
+        final allProducts =
+            CatalogService.instance.getProductsByCategory(widget.categoryId);
+        final products = effectiveSubId == null
+            ? allProducts
+            : allProducts
+                .where((p) => p.subcategoryId == effectiveSubId)
+                .toList();
 
-        return _buildContent(context, category, products, isDesktop);
+        return _buildContent(
+          context,
+          category,
+          subcategories,
+          effectiveSubId,
+          products,
+          content,
+          isDesktop,
+        );
       },
     );
   }
 
   Widget _buildContent(
     BuildContext context,
-    dynamic category,
+    CategoryModel category,
+    List<SubcategoryModel> subcategories,
+    String? selectedSubId,
     List<ProductModel> products,
+    SiteContentService content,
     bool isDesktop,
   ) {
     return SingleChildScrollView(
@@ -101,12 +152,12 @@ class CategoryScreen extends StatelessWidget {
                       runSpacing: 4,
                       children: [
                         TextButton.icon(
-                          onPressed: () => onNavigate('/'),
+                          onPressed: () => widget.onNavigate('/'),
                           icon: const Icon(Icons.arrow_forward_rounded,
                               size: 16, color: AppColors.primaryGreen),
-                          label: const Text(
-                            AppStrings.backToHome,
-                            style: TextStyle(
+                          label: Text(
+                            content.text('backToHome', AppStrings.backToHome),
+                            style: const TextStyle(
                               color: AppColors.primaryGreen,
                               fontWeight: FontWeight.bold,
                             ),
@@ -114,9 +165,12 @@ class CategoryScreen extends StatelessWidget {
                         ),
                         const Text(' / ',
                             style: TextStyle(color: AppColors.textMuted)),
-                        const Text(
-                          AppStrings.navCategories,
-                          style: TextStyle(color: AppColors.textMuted),
+                        Text(
+                          content.text(
+                            'navCategories',
+                            AppStrings.navCategories,
+                          ),
+                          style: const TextStyle(color: AppColors.textMuted),
                         ),
                         const Text(' / ',
                             style: TextStyle(color: AppColors.textMuted)),
@@ -199,12 +253,53 @@ class CategoryScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (categoryId == 'air_conditioners')
-                      const Center(
+                    if (subcategories.isNotEmpty) ...[
+                      Text(
+                        content.text(
+                          'subcategoriesSectionTitle',
+                          'الأقسام الفرعية',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textBlack,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('الكل'),
+                            selected: selectedSubId == null,
+                            selectedColor: AppColors.primaryGreenSurface,
+                            onSelected: (_) =>
+                                setState(() => _selectedSubcategoryId = null),
+                          ),
+                          ...subcategories.map(
+                            (sub) => ChoiceChip(
+                              label: Text(sub.title),
+                              selected: selectedSubId == sub.id,
+                              selectedColor: AppColors.primaryGreenSurface,
+                              onSelected: (_) => setState(
+                                () => _selectedSubcategoryId = sub.id,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                    if (widget.categoryId == 'air_conditioners')
+                      Center(
                         child: Text(
-                          'اقسام المكيفات بالاحجام المختلفة',
+                          content.text(
+                            'airConditionersHeading',
+                            'اقسام المكيفات بالاحجام المختلفة',
+                          ),
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w900,
                             color: AppColors.textBlack,
@@ -221,7 +316,7 @@ class CategoryScreen extends StatelessWidget {
                           runSpacing: 6,
                           children: [
                             Text(
-                              'منتجات القسم (${products.length})',
+                              '${content.text('categoryProductsHeadingPrefix', 'منتجات القسم')} (${products.length})',
                               style: const TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.bold,
@@ -229,7 +324,7 @@ class CategoryScreen extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              'عرض جميع منتجات ${category.title}',
+                              '${content.text('categoryShowAllPrefix', 'عرض جميع منتجات')} ${category.title}',
                               style: const TextStyle(
                                 fontSize: 13,
                                 color: AppColors.textMuted,
@@ -299,9 +394,14 @@ class CategoryScreen extends StatelessWidget {
                     // Back button at bottom
                     Center(
                       child: OutlinedButton.icon(
-                        onPressed: () => onNavigate('/'),
+                        onPressed: () => widget.onNavigate('/'),
                         icon: const Icon(Icons.arrow_forward_rounded),
-                        label: const Text('العودة إلى الصفحة الرئيسية'),
+                        label: Text(
+                          content.text(
+                            'backToHomeFull',
+                            'العودة إلى الصفحة الرئيسية',
+                          ),
+                        ),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 32,
@@ -365,7 +465,7 @@ class CategoryScreen extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => onNavigate('/product/${product.id}'),
+        onTap: () => widget.onNavigate('/product/${product.id}'),
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
@@ -479,11 +579,14 @@ class CategoryScreen extends StatelessWidget {
                 child: SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () => onNavigate('/product/${product.id}'),
+                    onPressed: () => widget.onNavigate('/product/${product.id}'),
                     icon: const Icon(Icons.photo_library_outlined, size: 16),
-                    label: const Text(
-                      'عرض كافة صور المنتج او الاستفسار',
-                      style: TextStyle(fontSize: 13),
+                    label: Text(
+                      SiteContentService.instance.text(
+                        'productCardGalleryBtn',
+                        'عرض كافة صور المنتج او الاستفسار',
+                      ),
+                      style: const TextStyle(fontSize: 13),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryGreenSurface,

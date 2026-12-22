@@ -5,6 +5,7 @@ import 'firebase_options.dart';
 import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
 import 'data/services/catalog_service.dart';
+import 'data/services/site_content_service.dart';
 import 'presentation/routes/app_router.dart';
 
 void main() async {
@@ -17,6 +18,7 @@ void main() async {
     debugPrint('Firebase initialization notice: $e');
   }
   await CatalogService.instance.init();
+  await SiteContentService.instance.init();
   runApp(const AlsiddiqFactoryApp());
 }
 

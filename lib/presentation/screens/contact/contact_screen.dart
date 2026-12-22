@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_strings.dart';
+import '../../../data/services/catalog_service.dart';
+import '../../../data/services/site_content_service.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/social_links_bar.dart';
@@ -26,52 +28,72 @@ class _ContactScreenState extends State<ContactScreen> {
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveLayout.isDesktop(context);
 
-    return SingleChildScrollView(
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: isDesktop ? 64.0 : 20.0,
-          vertical: 50.0,
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
-            child: Column(
-              children: [
-                const SectionHeader(
-                  tag: 'تواصل معنا',
-                  title: 'نسعد بخدمتكم وتلبية استفساراتكم',
-                  subtitle:
-                      'تواصل مباشرة مع إدارة المبيعات والمشاريع بمصنع الصديق الصيفي لطلب عروض الأسعار والكتالوجات الفنية.',
-                ),
-                const SizedBox(height: 48),
-
-                isDesktop
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 5, child: _buildContactInfoCard()),
-                          const SizedBox(width: 40),
-                          Expanded(flex: 6, child: _buildContactForm(context)),
-                        ],
-                      )
-                    : Column(
-                        children: [
-                          _buildContactInfoCard(),
-                          const SizedBox(height: 36),
-                          _buildContactForm(context),
-                        ],
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        SiteContentService.instance,
+        CatalogService.instance,
+      ]),
+      builder: (context, _) {
+        final content = SiteContentService.instance;
+        return SingleChildScrollView(
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: isDesktop ? 64.0 : 20.0,
+              vertical: 50.0,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1200),
+                child: Column(
+                  children: [
+                    SectionHeader(
+                      tag: content.text('contactHeaderTag', 'تواصل معنا'),
+                      title: content.text(
+                        'contactHeaderTitle',
+                        'نسعد بخدمتكم وتلبية استفساراتكم',
                       ),
-                const SizedBox(height: 36),
-                const SocialFollowCard(),
-              ],
+                      subtitle: content.text(
+                        'contactHeaderSubtitle',
+                        'تواصل مباشرة مع إدارة المبيعات والمشاريع بمصنع الصديق الصيفي لطلب عروض الأسعار والكتالوجات الفنية.',
+                      ),
+                    ),
+                    const SizedBox(height: 48),
+
+                    isDesktop
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: _buildContactInfoCard(content),
+                              ),
+                              const SizedBox(width: 40),
+                              Expanded(
+                                flex: 6,
+                                child: _buildContactForm(context, content),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            children: [
+                              _buildContactInfoCard(content),
+                              const SizedBox(height: 36),
+                              _buildContactForm(context, content),
+                            ],
+                          ),
+                    const SizedBox(height: 36),
+                    const SocialFollowCard(),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildContactInfoCard() {
+  Widget _buildContactInfoCard(SiteContentService content) {
     return Container(
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
@@ -88,31 +110,50 @@ class _ContactScreenState extends State<ContactScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'بيانات الاتصال والمصنع',
-            style: TextStyle(
+          Text(
+            content.text('contactCardTitle', 'بيانات الاتصال والمصنع'),
+            style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
               color: Colors.white,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'يسعدنا استقبال اتصالاتكم وزيارتكم لمقر المصنع خلال أوقات الدوام الرسمي.',
-            style: TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.5),
+          Text(
+            content.text(
+              'contactCardSubtitle',
+              'يسعدنا استقبال اتصالاتكم وزيارتكم لمقر المصنع خلال أوقات الدوام الرسمي.',
+            ),
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 13.5,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 32),
-          _buildInfoItem(Icons.location_on_rounded, 'الموقع والمقر',
-              AppStrings.factoryLocation),
+          _buildInfoItem(
+            Icons.location_on_rounded,
+            'الموقع والمقر',
+            content.text('factoryLocation', AppStrings.factoryLocation),
+          ),
           const SizedBox(height: 20),
-          _buildInfoItem(Icons.phone_in_talk_rounded, 'الهاتف والمبيعات',
-              AppStrings.factoryPhone),
+          _buildInfoItem(
+            Icons.phone_in_talk_rounded,
+            'الهاتف والمبيعات',
+            content.text('factoryPhone', AppStrings.factoryPhone),
+          ),
           const SizedBox(height: 20),
-          _buildInfoItem(Icons.email_rounded, 'البريد الإلكتروني',
-              AppStrings.factoryEmail),
+          _buildInfoItem(
+            Icons.email_rounded,
+            'البريد الإلكتروني',
+            content.text('factoryEmail', AppStrings.factoryEmail),
+          ),
           const SizedBox(height: 20),
-          _buildInfoItem(Icons.access_time_filled_rounded, 'أوقات العمل',
-              AppStrings.workingHours),
+          _buildInfoItem(
+            Icons.access_time_filled_rounded,
+            'أوقات العمل',
+            content.text('workingHours', AppStrings.workingHours),
+          ),
           const SizedBox(height: 32),
           Container(
             padding: const EdgeInsets.all(16),
@@ -121,13 +162,16 @@ class _ContactScreenState extends State<ContactScreen> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
-              children: const [
-                Icon(Icons.verified_rounded, color: Colors.white),
-                SizedBox(width: 12),
+              children: [
+                const Icon(Icons.verified_rounded, color: Colors.white),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'جاهزون لتوريد المشاريع الحكومية والخاصة والمنشآت الصناعية.',
-                    style: TextStyle(color: Colors.white, fontSize: 12.5),
+                    content.text(
+                      'contactVerifiedNote',
+                      'جاهزون لتوريد المشاريع الحكومية والخاصة والمنشآت الصناعية.',
+                    ),
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5),
                   ),
                 ),
               ],
@@ -178,7 +222,15 @@ class _ContactScreenState extends State<ContactScreen> {
     );
   }
 
-  Widget _buildContactForm(BuildContext context) {
+  Widget _buildContactForm(BuildContext context, SiteContentService content) {
+    final categoryTitles = [
+      for (final c in CatalogService.instance.visibleCategories) c.title,
+      'استفسار عام / أخرى',
+    ];
+    final effectiveSelected = categoryTitles.contains(_selectedCategory)
+        ? _selectedCategory
+        : categoryTitles.first;
+
     return Container(
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
@@ -197,9 +249,9 @@ class _ContactScreenState extends State<ContactScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'أرسل رسالتك واستفسارك',
-              style: TextStyle(
+            Text(
+              content.text('contactFormTitle', 'أرسل رسالتك واستفسارك'),
+              style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: AppColors.textBlack,
@@ -234,28 +286,21 @@ class _ContactScreenState extends State<ContactScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              initialValue: _selectedCategory,
+              initialValue: effectiveSelected,
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'القسم أو المنتج المطلوب',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.category_outlined),
               ),
-              items: const [
-                DropdownMenuItem(value: 'المكيفات', child: Text('المكيفات')),
-                DropdownMenuItem(
-                    value: 'المكيفات الكبيرة', child: Text('المكيفات الكبيرة')),
-                DropdownMenuItem(value: 'البرادات', child: Text('البرادات')),
-                DropdownMenuItem(
-                    value: 'صناديق العدادات', child: Text('صناديق العدادات')),
-                DropdownMenuItem(
-                    value: 'الطبلونات واللوحات الكهربائية',
-                    child: Text('الطبلونات واللوحات الكهربائية')),
-                DropdownMenuItem(
-                    value: 'حوامل الكيبلات (كيبل تري)',
-                    child: Text('حوامل الكيبلات (كيبل تري)')),
-                DropdownMenuItem(
-                    value: 'استفسار عام', child: Text('استفسار عام / أخرى')),
-              ],
+              items: categoryTitles
+                  .map(
+                    (title) => DropdownMenuItem(
+                      value: title,
+                      child: Text(title),
+                    ),
+                  )
+                  .toList(),
               onChanged: (val) {
                 if (val != null) setState(() => _selectedCategory = val);
               },
@@ -276,14 +321,21 @@ class _ContactScreenState extends State<ContactScreen> {
               child: ElevatedButton.icon(
                 onPressed: () {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('شكراً لتواصلك! تم استلام طلبك وسيتواصل معك فريق مصنع الصديق الصيفي قريباً.'),
+                    SnackBar(
+                      content: Text(
+                        content.text(
+                          'contactSuccessToast',
+                          'شكراً لتواصلك! تم استلام طلبك وسيتواصل معك فريق مصنع الصديق الصيفي قريباً.',
+                        ),
+                      ),
                       backgroundColor: AppColors.primaryGreen,
                     ),
                   );
                 },
                 icon: const Icon(Icons.send_rounded),
-                label: const Text('إرسال الطلب الآن'),
+                label: Text(
+                  content.text('contactSubmitBtn', 'إرسال الطلب الآن'),
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primaryGreen,
                   padding: const EdgeInsets.symmetric(vertical: 16),

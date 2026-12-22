@@ -10,6 +10,7 @@ class ProductModel {
   final Map<String, String> specifications;
   final bool isFeatured;
   final String badge;
+  final String subcategoryId;
 
   const ProductModel({
     required this.id,
@@ -23,7 +24,38 @@ class ProductModel {
     required this.specifications,
     this.isFeatured = false,
     this.badge = '',
+    this.subcategoryId = '',
   });
+
+  ProductModel copyWith({
+    String? id,
+    String? categoryId,
+    String? name,
+    String? code,
+    String? shortDescription,
+    String? detailedDescription,
+    String? imageUrl,
+    List<String>? galleryImages,
+    Map<String, String>? specifications,
+    bool? isFeatured,
+    String? badge,
+    String? subcategoryId,
+  }) {
+    return ProductModel(
+      id: id ?? this.id,
+      categoryId: categoryId ?? this.categoryId,
+      name: name ?? this.name,
+      code: code ?? this.code,
+      shortDescription: shortDescription ?? this.shortDescription,
+      detailedDescription: detailedDescription ?? this.detailedDescription,
+      imageUrl: imageUrl ?? this.imageUrl,
+      galleryImages: galleryImages ?? this.galleryImages,
+      specifications: specifications ?? this.specifications,
+      isFeatured: isFeatured ?? this.isFeatured,
+      badge: badge ?? this.badge,
+      subcategoryId: subcategoryId ?? this.subcategoryId,
+    );
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -38,6 +70,7 @@ class ProductModel {
       'specifications': specifications,
       'isFeatured': isFeatured,
       'badge': badge,
+      'subcategoryId': subcategoryId,
     };
   }
 
@@ -54,6 +87,7 @@ class ProductModel {
       specifications: Map<String, String>.from(map['specifications'] ?? {}),
       isFeatured: map['isFeatured'] ?? false,
       badge: map['badge'] ?? '',
+      subcategoryId: map['subcategoryId'] ?? '',
     );
   }
 }

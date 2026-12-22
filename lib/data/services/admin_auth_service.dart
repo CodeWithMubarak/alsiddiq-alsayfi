@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'catalog_service.dart';
+import 'site_content_service.dart';
 
 enum AdminAuthStatus {
   loading,
@@ -98,6 +99,7 @@ class AdminAuthService extends ChangeNotifier {
     if (allowed) {
       _errorMessage = null;
       _status = AdminAuthStatus.authorized;
+      SiteContentService.instance.attachAdminRevisionsListener();
       notifyListeners();
       if (!_migrationsTriggered) {
         _migrationsTriggered = true;
@@ -105,6 +107,7 @@ class AdminAuthService extends ChangeNotifier {
       }
     } else {
       _migrationsTriggered = false;
+      SiteContentService.instance.detachAdminRevisionsListener();
       if (_lastVerifyRevokedSession) {
         await _clearRevokedSession();
         _errorMessage = _lastVerifyFailureMessage ??
@@ -248,6 +251,7 @@ class AdminAuthService extends ChangeNotifier {
       }
 
       _status = AdminAuthStatus.authorized;
+      SiteContentService.instance.attachAdminRevisionsListener();
       if (!_migrationsTriggered) {
         _migrationsTriggered = true;
         await CatalogService.instance.runAdminMigrations();
@@ -352,6 +356,7 @@ class AdminAuthService extends ChangeNotifier {
     _isResetBusy = false;
     _lastVerifyFailureMessage = null;
     _lastVerifyRevokedSession = false;
+    SiteContentService.instance.detachAdminRevisionsListener();
     if (_testOverrideActive) {
       _user = null;
       _status = AdminAuthStatus.unauthenticated;

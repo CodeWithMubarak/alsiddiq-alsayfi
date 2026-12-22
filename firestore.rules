@@ -19,8 +19,13 @@ service cloud.firestore {
       );
     }
 
-    // 1. التصنيفات الرئيسية: قراءة عامة للزوار، وإضافة/تعديل/حذف للمدير المصرح له فقط
+    // 1. التصنيفات الرئيسية والفرعية: قراءة عامة للزوار، وإضافة/تعديل/حذف للمدير المصرح له فقط
     match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /subcategories/{subcategoryId} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
     }
@@ -36,19 +41,36 @@ service cloud.firestore {
       }
     }
 
-    // 3. سجل الترحيلات التلقائية: وصول للمدير المصرح له فقط
+    // 3. محتوى الموقع الديناميكي والصور المرتبطة به: قراءة عامة للزوار، وتعديل للمدير فقط
+    match /site_content/{docId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /site_content_media/{chunkId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 4. سجل التعديلات: قراءة وإنشاء للمدير فقط، ومنع التعديل أو الحذف لضمان سلامة المراجعة
+    match /content_revisions/{revisionId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // 5. سجل الترحيلات التلقائية: وصول للمدير المصرح له فقط
     match /catalog_migrations/{migrationId} {
       allow read, write: if isAdmin();
     }
 
-    // 4. وثيقة صلاحيات المدراء الموثوقة:
+    // 6. وثيقة صلاحيات المدراء الموثوقة:
     // يسمح للمستخدم بقراءة وثيقة حسابه فقط للتحقق في الواجهة، ويُمنع تماماً الإنشاء أو التعديل أو الحذف من أي عميل
     match /admins/{uid} {
       allow read: if isSignedIn() && request.auth.uid == uid;
       allow write: if false;
     }
 
-    // 5. منع القراءة والكتابة لأي مجموعات أو مسارات أخرى غير مصرح بها
+    // 7. منع القراءة والكتابة لأي مجموعات أو مسارات أخرى غير مصرح بها
     match /{document=**} {
       allow read, write: if false;
     }

@@ -6,6 +6,7 @@ import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
 import 'data/services/admin_auth_service.dart';
 import 'data/services/catalog_service.dart';
+import 'data/services/site_content_service.dart';
 import 'firebase_options.dart';
 import 'presentation/screens/admin/admin_dashboard_screen.dart';
 import 'presentation/screens/admin/admin_login_screen.dart';
@@ -20,6 +21,7 @@ void main() async {
     debugPrint('Firebase initialization notice: $e');
   }
   await CatalogService.instance.init();
+  await SiteContentService.instance.init();
   await AdminAuthService.instance.init();
   runApp(const AlsiddiqAdminApp());
 }

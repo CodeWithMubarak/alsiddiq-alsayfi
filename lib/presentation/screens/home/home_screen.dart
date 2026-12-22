@@ -3,9 +3,11 @@ import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../data/services/catalog_service.dart';
+import '../../../data/services/site_content_service.dart';
 import '../../widgets/glass_category_card.dart';
 import '../../widgets/interactive_hero_logo.dart';
 import '../../widgets/palm_story_section.dart';
+import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/stat_badge.dart';
 
@@ -36,7 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onCategoryScroll() {
     if (!_categoryScrollController.hasClients) return;
-    final total = CatalogService.instance.categories.length;
+    final total = CatalogService.instance.visibleCategories.length;
     if (total == 0) return;
 
     final offset = _categoryScrollController.offset;
@@ -75,10 +77,21 @@ class _HomeScreenState extends State<HomeScreen> {
     final isTablet = ResponsiveLayout.isTablet(context);
 
     return ListenableBuilder(
-      listenable: CatalogService.instance,
+      listenable: Listenable.merge([
+        CatalogService.instance,
+        SiteContentService.instance,
+      ]),
       builder: (context, _) {
+        final content = SiteContentService.instance;
+        final announcement = content.text('homeAnnouncement').trim();
+        final promoBanner = content.media('homePromoBannerImage');
+
         return Column(
           children: [
+            if (announcement.isNotEmpty) _buildAnnouncementBar(announcement),
+            if (promoBanner.url.trim().isNotEmpty)
+              _buildPromoBannerImage(promoBanner.url, promoBanner.alt, isDesktop),
+
             // 1. HERO SECTION: CENTERED TRANSPARENT LOGO (NO TEXT BESIDE IT)
             _buildHeroSection(context, isDesktop),
 
@@ -109,8 +122,62 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildAnnouncementBar(String announcement) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      color: AppColors.primaryGreenDark,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.campaign_rounded, color: Colors.white, size: 18),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              announcement,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 13.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPromoBannerImage(String url, String alt, bool isDesktop) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        isDesktop ? 64.0 : 16.0,
+        16,
+        isDesktop ? 64.0 : 16.0,
+        0,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1240, maxHeight: 280),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Semantics(
+              label: alt,
+              child: ProductImageView(
+                imageUrl: url,
+                width: double.infinity,
+                fit: BoxFit.contain,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   // 1. Hero Section: Powerful Interactive 3D Transparent Logo
   Widget _buildHeroSection(BuildContext context, bool isDesktop) {
+    final heroLogo = SiteContentService.instance.media('heroLogo');
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(
@@ -120,9 +187,13 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1240),
-          child: InteractiveHeroLogo(
-            logoPath: AppAssets.logo,
-            isDesktop: isDesktop,
+          child: Semantics(
+            label: heroLogo.alt,
+            child: InteractiveHeroLogo(
+              logoPath:
+                  heroLogo.url.isNotEmpty ? heroLogo.url : AppAssets.logo,
+              isDesktop: isDesktop,
+            ),
           ),
         ),
       ),
@@ -132,7 +203,8 @@ class _HomeScreenState extends State<HomeScreen> {
   // 2. Horizontal Categories Section (عرض زجاجي رمادي مائل للأبيض مع تفاعل وبروز وتجاوب كامل مع تدوير الجوال)
   Widget _buildHorizontalCategoriesSection(
       BuildContext context, bool isDesktop, bool isTablet) {
-    final categories = CatalogService.instance.categories;
+    final categories = CatalogService.instance.visibleCategories;
+    final content = SiteContentService.instance;
     final screenSize = MediaQuery.sizeOf(context);
     final bool isShortLandscape =
         screenSize.width > screenSize.height && screenSize.height < 540;
@@ -242,9 +314,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: AppColors.primaryGreen.withAlpha(80),
                             ),
                           ),
-                          child: const Text(
-                            'خطوط الإنتاج والتصنيع',
-                            style: TextStyle(
+                          child: Text(
+                            content.text(
+                              'homeCategoriesBadge',
+                              'خطوط الإنتاج والتصنيع',
+                            ),
+                            style: const TextStyle(
                               color: AppColors.primaryGreenDark,
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
@@ -252,9 +327,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Text(
-                          AppStrings.categoriesSectionTitle,
-                          style: TextStyle(
+                        Text(
+                          content.text(
+                            'homeCategoriesTitle',
+                            AppStrings.categoriesSectionTitle,
+                          ),
+                          style: const TextStyle(
                             fontSize: 32,
                             fontWeight: FontWeight.w900,
                             color: Color(0xFF0F172A),
@@ -262,9 +340,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
-                          AppStrings.categoriesSectionSubtitle,
-                          style: TextStyle(
+                        Text(
+                          content.text(
+                            'homeCategoriesSubtitle',
+                            AppStrings.categoriesSectionSubtitle,
+                          ),
+                          style: const TextStyle(
                             fontSize: 15,
                             color: Color(0xFF475569),
                           ),
@@ -362,6 +443,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // 3. Trust Badges Section
   Widget _buildTrustBadgesSection(BuildContext context, bool isDesktop) {
+    final content = SiteContentService.instance;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: isDesktop ? 64.0 : 20.0),
       child: Center(
@@ -375,29 +457,41 @@ class _HomeScreenState extends State<HomeScreen> {
                 context,
                 isDesktop,
                 Icons.verified_rounded,
-                'مطابقة المواصفات',
-                'تصنيع مطابق للمقاييس الهندسية المعتمدة',
+                content.text('homeStat1Title', 'مطابقة المواصفات'),
+                content.text(
+                  'homeStat1Desc',
+                  'تصنيع مطابق للمقاييس الهندسية المعتمدة',
+                ),
               ),
               _buildStatItem(
                 context,
                 isDesktop,
                 Icons.precision_manufacturing_rounded,
-                'طاقة إنتاجية كبرى',
-                'خطوط إنتاج متقدمة لتلبية كبرى المشاريع',
+                content.text('homeStat2Title', 'طاقة إنتاجية كبرى'),
+                content.text(
+                  'homeStat2Desc',
+                  'خطوط إنتاج متقدمة لتلبية كبرى المشاريع',
+                ),
               ),
               _buildStatItem(
                 context,
                 isDesktop,
                 Icons.security_rounded,
-                'ضمان شامل',
-                'ضمان حقيقي وقطع غيار أصلية متوفرة دائماً',
+                content.text('homeStat3Title', 'ضمان شامل'),
+                content.text(
+                  'homeStat3Desc',
+                  'ضمان حقيقي وقطع غيار أصلية متوفرة دائماً',
+                ),
               ),
               _buildStatItem(
                 context,
                 isDesktop,
                 Icons.support_agent_rounded,
-                'دعم وصيانة احترافية',
-                'فريق هندسي متخصص للمساندة والمتابعة',
+                content.text('homeStat4Title', 'دعم وصيانة احترافية'),
+                content.text(
+                  'homeStat4Desc',
+                  'فريق هندسي متخصص للمساندة والمتابعة',
+                ),
               ),
             ],
           ),
@@ -427,6 +521,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // 5. Call to Action Banner
   Widget _buildCtaBanner(BuildContext context, bool isDesktop) {
+    final content = SiteContentService.instance;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: isDesktop ? 64.0 : 20.0),
       child: Center(
@@ -453,19 +548,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
+                    children: [
                       Text(
-                        'هل لديك مشروع أو استفسار عن مواصفات المنتجات؟',
-                        style: TextStyle(
+                        content.text(
+                          'homeCtaTitle',
+                          'هل لديك مشروع أو استفسار عن مواصفات المنتجات؟',
+                        ),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      SizedBox(height: 8),
+                      const SizedBox(height: 8),
                       Text(
-                        'تواصل مباشرة مع فريق المبيعات والمشاريع للحصول على أفضل عروض الأسعار والحلول المناسبة.',
-                        style: TextStyle(
+                        content.text(
+                          'homeCtaSubtitle',
+                          'تواصل مباشرة مع فريق المبيعات والمشاريع للحصول على أفضل عروض الأسعار والحلول المناسبة.',
+                        ),
+                        style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 14,
                           height: 1.5,
@@ -491,7 +592,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       elevation: 4,
                     ),
-                    child: const Text('تواصل معنا الآن'),
+                    child: Text(
+                      content.text('homeCtaButton', 'تواصل معنا الآن'),
+                    ),
                   ),
               ],
             ),

@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/category_model.dart';
+import '../../data/services/site_content_service.dart';
 import 'product_image_view.dart';
 
 class GlassCategoryCard extends StatefulWidget {
@@ -346,7 +347,10 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                                           ],
                                         ),
                                         child: Text(
-                                          'انقر لعرض المزيد',
+                                          SiteContentService.instance.text(
+                                            'homeCardActionLabel',
+                                            'انقر لعرض المزيد',
+                                          ),
                                           style: TextStyle(
                                             color: const Color(0xFF1E293B),
                                             fontSize:
@@ -427,9 +431,12 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
                                     ),
                                   ],
                                 ),
-                                child: const Text(
-                                  'انقر لعرض المزيد',
-                                  style: TextStyle(
+                                child: Text(
+                                  SiteContentService.instance.text(
+                                    'homeCardActionLabel',
+                                    'انقر لعرض المزيد',
+                                  ),
+                                  style: const TextStyle(
                                     color: Color(0xFF1E293B),
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,

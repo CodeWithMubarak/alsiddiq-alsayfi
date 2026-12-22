@@ -84,7 +84,7 @@ jobs:
               lib/main_admin.dart|lib/data/services/admin_auth_service.dart|lib/presentation/screens/admin/*|alsadeeq_admin_qr_*)
                 ADMIN=true
                 ;;
-              lib/core/*|lib/data/models/*|lib/data/mock_data/*|lib/data/services/catalog_service.dart|lib/data/services/image_upload_helper*|lib/presentation/widgets/*|lib/firebase_options.dart|web/*|assets/*|pubspec.*)
+              lib/core/*|lib/data/models/*|lib/data/mock_data/*|lib/data/services/catalog_service.dart|lib/data/services/site_content_service.dart|lib/data/services/image_upload_helper*|lib/presentation/widgets/*|lib/firebase_options.dart|web/*|assets/*|pubspec.*)
                 STOREFRONT=true
                 ADMIN=true
                 ;;
