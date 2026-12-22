@@ -6,6 +6,7 @@ import '../../../data/mock_data/factory_data.dart';
 import '../../../data/models/category_model.dart';
 import '../../../data/models/product_model.dart';
 import '../../../data/services/catalog_service.dart';
+import '../../../data/services/media_share_helper.dart';
 import '../../../data/services/site_content_service.dart';
 import '../../../data/services/whatsapp_inquiry_helper.dart';
 import '../../widgets/compact_whatsapp_button.dart';
@@ -13,26 +14,69 @@ import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/studio_image_viewer.dart';
 
-class ProductDetailsScreen extends StatelessWidget {
+class ProductDetailsScreen extends StatefulWidget {
   final String productId;
+  final int? initialPhotoNumber;
   final Function(String route) onNavigate;
 
   const ProductDetailsScreen({
     super.key,
     required this.productId,
+    this.initialPhotoNumber,
     required this.onNavigate,
   });
 
   @override
+  State<ProductDetailsScreen> createState() => _ProductDetailsScreenState();
+}
+
+class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
+  final Map<int, GlobalKey> _photoKeys = <int, GlobalKey>{};
+  bool _didScrollToInitialPhoto = false;
+
+  @override
+  void didUpdateWidget(covariant ProductDetailsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.productId != widget.productId ||
+        oldWidget.initialPhotoNumber != widget.initialPhotoNumber) {
+      _didScrollToInitialPhoto = false;
+      _scheduleInitialPhotoScroll();
+    }
+  }
+
+  void _scheduleInitialPhotoScroll() {
+    final targetPhoto = widget.initialPhotoNumber;
+    if (targetPhoto == null || targetPhoto < 1 || _didScrollToInitialPhoto) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = _photoKeys[targetPhoto]?.currentContext;
+      if (ctx != null) {
+        _didScrollToInitialPhoto = true;
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
+
+  GlobalKey _keyForPhoto(int photoNumber) =>
+      _photoKeys.putIfAbsent(photoNumber, GlobalKey.new);
+
+  @override
   Widget build(BuildContext context) {
+    _scheduleInitialPhotoScroll();
     return ListenableBuilder(
       listenable: Listenable.merge([
         CatalogService.instance,
         SiteContentService.instance,
       ]),
       builder: (context, _) {
-        final product = CatalogService.instance.getProductById(productId) ??
-            FactoryData.getProductById(productId);
+        final product = CatalogService.instance.getProductById(widget.productId) ??
+            FactoryData.getProductById(widget.productId);
         final isDesktop = ResponsiveLayout.isDesktop(context);
         final content = SiteContentService.instance;
 
@@ -55,7 +99,7 @@ class ProductDetailsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: () => onNavigate('/'),
+                    onPressed: () => widget.onNavigate('/'),
                     child: Text(
                       content.text('backToHome', AppStrings.backToHome),
                     ),
@@ -87,7 +131,7 @@ class ProductDetailsScreen extends StatelessWidget {
       runSpacing: 4,
       children: [
         TextButton(
-          onPressed: () => onNavigate('/'),
+          onPressed: () => widget.onNavigate('/'),
           child: Text(
             SiteContentService.instance.text('backToHome', AppStrings.backToHome),
           ),
@@ -95,7 +139,7 @@ class ProductDetailsScreen extends StatelessWidget {
         const Text(' / '),
         if (category != null) ...[
           TextButton(
-            onPressed: () => onNavigate('/category/${category.id}'),
+            onPressed: () => widget.onNavigate('/category/${category.id}'),
             child: Text(category.title),
           ),
           const Text(' / '),
@@ -166,6 +210,7 @@ class ProductDetailsScreen extends StatelessWidget {
                       children: [
                         for (int i = 0; i < images.length; i++) ...[
                           Column(
+                            key: _keyForPhoto(i + 1),
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               GestureDetector(
@@ -183,28 +228,99 @@ class ProductDetailsScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 10),
                               Center(
-                                child: CompactWhatsAppButton(
-                                  label: 'استفسر عبر واتساب',
-                                  onPressed: () {
-                                    final waPhone = SiteContentService.instance
-                                        .nonEmptyText(
-                                      'whatsappPrimary',
-                                      WhatsAppInquiryHelper.defaultSalesPhone,
-                                    );
-                                    final sub = CatalogService.instance
-                                        .getSubcategoryById(
-                                      product.subcategoryId,
-                                    );
-                                    final waUrl =
-                                        WhatsAppInquiryHelper.buildWhatsAppUri(
-                                      phone: waPhone,
-                                      product: product,
-                                      imageUrl: images[i],
-                                      category: category,
-                                      subcategory: sub,
-                                    );
-                                    _launchExternalUri(waUrl);
-                                  },
+                                child: Wrap(
+                                  alignment: WrapAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    CompactWhatsAppButton(
+                                      label: 'استفسر عبر واتساب',
+                                      onPressed: () {
+                                        final waPhone = SiteContentService
+                                            .instance
+                                            .nonEmptyText(
+                                          'whatsappPrimary',
+                                          WhatsAppInquiryHelper
+                                              .defaultSalesPhone,
+                                        );
+                                        final sub = CatalogService.instance
+                                            .getSubcategoryById(
+                                          product.subcategoryId,
+                                        );
+                                        final waUrl = WhatsAppInquiryHelper
+                                            .buildWhatsAppUri(
+                                          phone: waPhone,
+                                          product: product,
+                                          imageUrl: images[i],
+                                          imageIndex: i,
+                                          category: category,
+                                          subcategory: sub,
+                                        );
+                                        _launchExternalUri(waUrl);
+                                      },
+                                    ),
+                                    if (MediaShareHelper.supportsFileShare())
+                                      CompactWhatsAppButton(
+                                        label: 'مشاركة الصورة والرسالة',
+                                        baseColor: const Color(0xFF0F766E),
+                                        hoverColor: const Color(0xFF149187),
+                                        onPressed: () async {
+                                          final sub = CatalogService.instance
+                                              .getSubcategoryById(
+                                            product.subcategoryId,
+                                          );
+                                          final msg = WhatsAppInquiryHelper
+                                              .buildInquiryMessage(
+                                            product: product,
+                                            imageUrl: images[i],
+                                            imageIndex: i,
+                                            category: category,
+                                            subcategory: sub,
+                                          );
+                                          final directUrl = WhatsAppInquiryHelper
+                                              .resolveDirectImageUrl(
+                                            images[i],
+                                            productId: product.id,
+                                            imageIndex: i,
+                                          );
+                                          final shared = await MediaShareHelper
+                                              .shareImageWithText(
+                                            imageUrl: images[i].startsWith(
+                                                    'data:image')
+                                                ? images[i]
+                                                : directUrl,
+                                            text: msg,
+                                            title: WhatsAppInquiryHelper
+                                                .resolveProductTitle(
+                                              product: product,
+                                              subcategory: sub,
+                                            ),
+                                            fallbackFileName:
+                                                '${product.id}_photo_${i + 1}',
+                                          );
+                                          if (!shared) {
+                                            final waPhone = SiteContentService
+                                                .instance
+                                                .nonEmptyText(
+                                              'whatsappPrimary',
+                                              WhatsAppInquiryHelper
+                                                  .defaultSalesPhone,
+                                            );
+                                            _launchExternalUri(
+                                              WhatsAppInquiryHelper
+                                                  .buildWhatsAppUri(
+                                                phone: waPhone,
+                                                product: product,
+                                                imageUrl: images[i],
+                                                imageIndex: i,
+                                                category: category,
+                                                subcategory: sub,
+                                              ),
+                                            );
+                                          }
+                                        },
+                                      ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -516,7 +632,8 @@ class ProductDetailsScreen extends StatelessWidget {
                 if (category != null)
                   Center(
                     child: ElevatedButton.icon(
-                      onPressed: () => onNavigate('/category/${category.id}'),
+                      onPressed: () =>
+                          widget.onNavigate('/category/${category.id}'),
                       icon: const Icon(Icons.arrow_forward_rounded),
                       label: Text('العودة إلى ${category.title}'),
                       style: ElevatedButton.styleFrom(

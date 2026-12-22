@@ -437,7 +437,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'تحكم مباشر في $fieldsCount نصاً و$mediaCount مساحات صور عبر 6 صفحات ($revsCount تعديلات مسجلة)',
+                        'تحكم مباشر في $fieldsCount نصاً و$mediaCount مساحات صور عبر ${SiteContentService.pages.length} صفحات ($revsCount تعديلات مسجلة)',
                         style: const TextStyle(
                           fontSize: 12.5,
                           color: Color(0xFF475569),

@@ -1,33 +1,84 @@
 import 'package:url_launcher/url_launcher.dart';
-import '../../data/mock_data/factory_data.dart';
 import '../models/category_model.dart';
 import '../models/product_model.dart';
 import '../models/subcategory_model.dart';
+import 'site_content_service.dart';
 
-/// Builds pre-filled Arabic WhatsApp inquiry messages and direct image URLs
-/// dynamically from registered catalog product and image metadata.
+/// Builds pre-filled Arabic WhatsApp inquiry messages and permanent direct
+/// image URLs dynamically from the active catalog product, subcategory, and
+/// image position (editable live from Admin via [SiteContentService]).
 class WhatsAppInquiryHelper {
   static const String publicStorefrontOrigin = 'https://alsadeeq-alsayfi.pages.dev';
   static const String defaultSalesPhone = '777416219';
 
   static const String subjectPriceAndAvailability = 'السعر والتوفر';
+  static const String subjectStrawTypes = 'سعر القش الكرتوني والعادي';
   static const String subjectFacadeTypes = 'أنواع الواجهات';
+  static const String subjectFiberglassPrice = 'سعر الفيبر جلاس';
 
-  /// Image filenames/identifiers representing front grille/facade option sheets.
-  static const Set<String> _facadeAssetNames = {
-    'ac_thulth_07.jpg',
-    'ac_thulth_musallah_08.jpg',
+  /// Default ordered inquiry topics for the 11 gallery images in all small
+  /// air conditioner sections (`categoryId == 'air_conditioners'`).
+  static const Map<int, String> defaultSmallAcImageTopics = {
+    1: subjectPriceAndAvailability,
+    2: subjectPriceAndAvailability,
+    3: subjectPriceAndAvailability,
+    4: subjectPriceAndAvailability,
+    5: subjectPriceAndAvailability,
+    6: subjectStrawTypes,
+    7: subjectFacadeTypes,
+    8: subjectFiberglassPrice,
+    9: subjectPriceAndAvailability,
+    10: subjectPriceAndAvailability,
+    11: subjectPriceAndAvailability,
   };
 
-  /// Determines the inquiry topic for [imageUrl].
-  /// Facade option sheets use «أنواع الواجهات»; front/back/side/general views use «السعر والتوفر».
-  static String resolveInquirySubject(String imageUrl) {
-    final clean = imageUrl.trim().toLowerCase();
-    for (final name in _facadeAssetNames) {
-      if (clean.endsWith(name) || clean.contains('/$name')) {
-        return subjectFacadeTypes;
-      }
+  /// Returns the SiteContent key for a small AC 1-based image number (`1..11`).
+  static String? topicFieldKeyForSmallAcImage(int imageNumber) {
+    if (imageNumber < 1 || imageNumber > 11) return null;
+    return 'waAcTopic$imageNumber';
+  }
+
+  /// Extracts the displayed product/subsection name dynamically from registered
+  /// models without manual duplication.
+  static String resolveProductTitle({
+    required ProductModel product,
+    SubcategoryModel? subcategory,
+  }) {
+    final subTitle = subcategory?.title.trim() ?? '';
+    if (subTitle.isNotEmpty) {
+      return subTitle;
     }
+    final rawName = product.name.trim();
+    if (product.id == 'ac_thulth_clay' && rawName == 'مكيف ثلث طين') {
+      return 'مكيف ثلث جدار طين';
+    }
+    return rawName;
+  }
+
+  /// Resolves the inquiry subject for [imageUrl] at 0-based [imageIndex].
+  /// For small air conditioners (`categoryId == 'air_conditioners'`), reads the
+  /// Admin-configurable topic from [SiteContentService] (`waAcTopic1..11`)
+  /// with exact ordered defaults for images 1..11.
+  static String resolveInquirySubject({
+    required ProductModel product,
+    required String imageUrl,
+    int imageIndex = 0,
+    SiteContentService? siteContent,
+  }) {
+    final imageNumber = imageIndex + 1;
+    if (product.categoryId == 'air_conditioners') {
+      final fieldKey = topicFieldKeyForSmallAcImage(imageNumber);
+      final defaultTopic =
+          defaultSmallAcImageTopics[imageNumber] ?? subjectPriceAndAvailability;
+      if (fieldKey != null) {
+        final content = siteContent ?? SiteContentService.instance;
+        final configured = content.nonEmptyText(fieldKey, defaultTopic);
+        if (configured.isNotEmpty) return configured;
+      }
+      return defaultTopic;
+    }
+
+    final clean = imageUrl.trim().toLowerCase();
     if (clean.contains('facade') ||
         clean.contains('wajh') ||
         clean.contains('واجهة') ||
@@ -37,15 +88,18 @@ class WhatsAppInquiryHelper {
     return subjectPriceAndAvailability;
   }
 
-  /// Resolves a direct shareable HTTPS URL for [imageUrl] suitable for WhatsApp.
+  /// Resolves a permanent, unauthenticated direct HTTPS URL for [imageUrl].
+  /// Bundled assets serve full native resolution at `/assets/assets/...`.
   static String resolveDirectImageUrl(
     String imageUrl, {
     required String productId,
+    int imageIndex = 0,
     String origin = publicStorefrontOrigin,
   }) {
     final trimmed = imageUrl.trim();
+    final photoNumber = imageIndex + 1;
     if (trimmed.isEmpty) {
-      return '$origin/product/$productId';
+      return '$origin/product/$productId?photo=$photoNumber';
     }
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
       return trimmed;
@@ -53,39 +107,9 @@ class WhatsAppInquiryHelper {
     if (trimmed.startsWith('assets/')) {
       return '$origin/assets/$trimmed';
     }
-    // Inline data:image URIs cannot fit in wa.me query strings; link the product page.
-    return '$origin/product/$productId';
-  }
-
-  /// Extracts product type and size metadata directly from registered models.
-  static String resolveTypeAndSize({
-    required ProductModel product,
-    CategoryModel? category,
-    SubcategoryModel? subcategory,
-  }) {
-    final parts = <String>[];
-    final catTitle = category?.title.trim() ?? '';
-    final subTitle = subcategory?.title.trim() ?? '';
-    if (catTitle.isNotEmpty) {
-      parts.add(catTitle);
-    }
-    if (subTitle.isNotEmpty && subTitle != catTitle) {
-      parts.add(subTitle);
-    }
-
-    const sizeKeys = ['الحجم', 'المقاس', 'القدرة', 'السعة', 'الأبعاد', 'العرض المتوفر'];
-    for (final k in sizeKeys) {
-      final v = product.specifications[k]?.trim() ?? '';
-      if (v.isNotEmpty) {
-        parts.add('$k: $v');
-        break;
-      }
-    }
-
-    if (parts.isEmpty && product.code.trim().isNotEmpty) {
-      parts.add('الرمز: ${product.code.trim()}');
-    }
-    return parts.join(' - ');
+    // Uploaded inline data:image cannot be embedded in wa.me query text;
+    // link directly to this specific product photo anchor.
+    return '$origin/product/$productId?photo=$photoNumber';
   }
 
   static String normalizePhoneForWaMe(String rawPhone) {
@@ -99,49 +123,60 @@ class WhatsAppInquiryHelper {
   static String buildInquiryMessage({
     required ProductModel product,
     required String imageUrl,
+    int imageIndex = 0,
     CategoryModel? category,
     SubcategoryModel? subcategory,
+    SiteContentService? siteContent,
     String origin = publicStorefrontOrigin,
   }) {
-    final effectiveCategory =
-        category ?? FactoryData.getCategoryById(product.categoryId);
-    final typeAndSize = resolveTypeAndSize(
+    final productTitle = resolveProductTitle(
       product: product,
-      category: effectiveCategory,
       subcategory: subcategory,
     );
-    final subject = resolveInquirySubject(imageUrl);
+    final subject = resolveInquirySubject(
+      product: product,
+      imageUrl: imageUrl,
+      imageIndex: imageIndex,
+      siteContent: siteContent,
+    );
     final directUrl = resolveDirectImageUrl(
       imageUrl,
       productId: product.id,
+      imageIndex: imageIndex,
       origin: origin,
     );
 
-    final lines = <String>[
-      'السلام عليكم ورحمة الله وبركاته،',
-      'أرغب بالاستفسار عبر موقع مصنع الصديق الصيفي:',
-      '• المنتج: ${product.name}',
-      if (typeAndSize.isNotEmpty) '• النوع والحجم: $typeAndSize',
-      '• موضوع الاستفسار: $subject',
-      '• رابط الصورة المباشر: $directUrl',
-    ];
-    return lines.join('\n');
+    return [
+      'السلام عليكم ورحمة الله وبركاته:',
+      '',
+      'أرغب في الاستفسار عن المنتج التالي:',
+      '',
+      'المنتج: $productTitle',
+      '',
+      'موضوع الاستفسار: $subject',
+      '',
+      'الصورة المرجعية: $directUrl',
+    ].join('\n');
   }
 
   static String buildWhatsAppUri({
     required String phone,
     required ProductModel product,
     required String imageUrl,
+    int imageIndex = 0,
     CategoryModel? category,
     SubcategoryModel? subcategory,
+    SiteContentService? siteContent,
     String origin = publicStorefrontOrigin,
   }) {
     final normalizedPhone = normalizePhoneForWaMe(phone);
     final message = buildInquiryMessage(
       product: product,
       imageUrl: imageUrl,
+      imageIndex: imageIndex,
       category: category,
       subcategory: subcategory,
+      siteContent: siteContent,
       origin: origin,
     );
     return 'https://wa.me/$normalizedPhone?text=${Uri.encodeComponent(message)}';

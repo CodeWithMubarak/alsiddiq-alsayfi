@@ -53,6 +53,11 @@ class SiteContentService extends ChangeNotifier {
       title: 'صفحة تواصل معنا',
       description: 'عناوين صفحة التواصل، بطاقة بيانات المصنع، ورسالة تأكيد الإرسال.',
     ),
+    SitePageSection(
+      id: 'whatsapp_inquiries',
+      title: 'استفسارات واتساب للصور',
+      description: 'تعديل مواضيع الاستفسار لكل صورة (من 1 إلى 11) في أقسام المكيفات الصغيرة مباشرة دون تعديل الكود.',
+    ),
   ];
 
   static const List<SiteTextFieldDef> textFields = [
@@ -541,6 +546,74 @@ class SiteContentService extends ChangeNotifier {
       defaultValue:
           'شكراً لتواصلك! تم استلام طلبك وسيتواصل معك فريق مصنع الصديق الصيفي قريباً.',
       multiline: true,
+    ),
+
+    // --- WhatsApp Per-Image Inquiry Topics (Small Air Conditioners 1..11) ---
+    SiteTextFieldDef(
+      key: 'waAcTopic1',
+      pageId: 'whatsapp_inquiries',
+      label: 'موضوع الاستفسار — الصورة 1 (المكيفات الصغيرة)',
+      defaultValue: 'السعر والتوفر',
+    ),
+    SiteTextFieldDef(
+      key: 'waAcTopic2',
+      pageId: 'whatsapp_inquiries',
+      label: 'موضوع الاستفسار — الصورة 2 (المكيفات الصغيرة)',
+      defaultValue: 'السعر والتوفر',
+    ),
+    SiteTextFieldDef(
+      key: 'waAcTopic3',
+      pageId: 'whatsapp_inquiries',
+      label: 'موضوع الاستفسار — الصورة 3 (المكيفات الصغيرة)',
+      defaultValue: 'السعر والتوفر',
+    ),
+    SiteTextFieldDef(
+      key: 'waAcTopic4',
+      pageId: 'whatsapp_inquiries',
+      label: 'موضوع الاستفسار — الصورة 4 (المكيفات الصغيرة)',
+      defaultValue: 'السعر والتوفر',
+    ),
+    SiteTextFieldDef(
+      key: 'waAcTopic5',
+      pageId: 'whatsapp_inquiries',
+      label: 'موضوع الاستفسار — الصورة 5 (المكيفات الصغيرة)',
+      defaultValue: 'السعر والتوفر',
+    ),
+    SiteTextFieldDef(
+      key: 'waAcTopic6',
+      pageId: 'whatsapp_inquiries',
+      label: 'موضوع الاستفسار — الصورة 6 (القش)',
+      defaultValue: 'سعر القش الكرتوني والعادي',
+    ),
+    SiteTextFieldDef(
+      key: 'waAcTopic7',
+      pageId: 'whatsapp_inquiries',
+      label: 'موضوع الاستفسار — الصورة 7 (الواجهات)',
+      defaultValue: 'أنواع الواجهات',
+    ),
+    SiteTextFieldDef(
+      key: 'waAcTopic8',
+      pageId: 'whatsapp_inquiries',
+      label: 'موضوع الاستفسار — الصورة 8 (الفيبر جلاس)',
+      defaultValue: 'سعر الفيبر جلاس',
+    ),
+    SiteTextFieldDef(
+      key: 'waAcTopic9',
+      pageId: 'whatsapp_inquiries',
+      label: 'موضوع الاستفسار — الصورة 9 (المكيفات الصغيرة)',
+      defaultValue: 'السعر والتوفر',
+    ),
+    SiteTextFieldDef(
+      key: 'waAcTopic10',
+      pageId: 'whatsapp_inquiries',
+      label: 'موضوع الاستفسار — الصورة 10 (مؤقت)',
+      defaultValue: 'السعر والتوفر',
+    ),
+    SiteTextFieldDef(
+      key: 'waAcTopic11',
+      pageId: 'whatsapp_inquiries',
+      label: 'موضوع الاستفسار — الصورة 11 (مؤقت)',
+      defaultValue: 'السعر والتوفر',
     ),
   ];
 

@@ -537,11 +537,17 @@ class _CategoryScreenState extends State<CategoryScreen> {
                         product.categoryId,
                       );
                       final subcategory = CatalogService.instance
-                          .getSubcategoryById(product.subcategoryId);
+                              .getSubcategoryById(product.subcategoryId) ??
+                          (_selectedSubcategoryId != null
+                              ? CatalogService.instance.getSubcategoryById(
+                                  _selectedSubcategoryId!,
+                                )
+                              : null);
                       final waUrl = WhatsAppInquiryHelper.buildWhatsAppUri(
                         phone: waPhone,
                         product: product,
                         imageUrl: product.imageUrl,
+                        imageIndex: 0,
                         category: category,
                         subcategory: subcategory,
                       );

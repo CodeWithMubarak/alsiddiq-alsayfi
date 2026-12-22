@@ -45,8 +45,11 @@ final GoRouter appRouter = GoRouter(
           path: '/product/:id',
           builder: (context, state) {
             final productId = state.pathParameters['id'] ?? 'ac_01';
+            final photoParam =
+                int.tryParse(state.uri.queryParameters['photo'] ?? '');
             return ProductDetailsScreen(
               productId: productId,
+              initialPhotoNumber: photoParam,
               onNavigate: (route) => _handleNavigate(context, route),
             );
           },

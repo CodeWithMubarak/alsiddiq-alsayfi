@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alsiddiq_factory/data/mock_data/factory_data.dart';
+import 'package:alsiddiq_factory/data/models/subcategory_model.dart';
 import 'package:alsiddiq_factory/data/services/catalog_service.dart';
 import 'package:alsiddiq_factory/data/services/site_content_service.dart';
 import 'package:alsiddiq_factory/data/services/whatsapp_inquiry_helper.dart';
@@ -14,69 +15,120 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await CatalogService.instance.init();
     await SiteContentService.instance.init();
+    await SiteContentService.instance.debugResetToDefaults();
   });
 
-  test('WhatsAppInquiryHelper selects correct topics, direct asset URLs, and Arabic encoding', () {
-    final thulthClay = FactoryData.getProductById('ac_thulth_clay')!;
-    final jumbo = FactoryData.getProductById('lac_jumbo_50')!;
+  tearDown(() async {
+    await SiteContentService.instance.debugResetToDefaults();
+  });
 
-    // 1. Front/side/back views use «السعر والتوفر»
-    expect(
-      WhatsAppInquiryHelper.resolveInquirySubject('assets/images/ac_thulth_01.jpg'),
-      'السعر والتوفر',
-    );
-    expect(
-      WhatsAppInquiryHelper.resolveInquirySubject('assets/images/ac_thulth_musallah_06.jpg'),
-      'السعر والتوفر',
+  test('All 11 small AC images generate exact ordered WhatsApp messages and direct URLs', () {
+    final expectedTopics = <int, String>{
+      1: 'السعر والتوفر',
+      2: 'السعر والتوفر',
+      3: 'السعر والتوفر',
+      4: 'السعر والتوفر',
+      5: 'السعر والتوفر',
+      6: 'سعر القش الكرتوني والعادي',
+      7: 'أنواع الواجهات',
+      8: 'سعر الفيبر جلاس',
+      9: 'السعر والتوفر',
+      10: 'السعر والتوفر',
+      11: 'السعر والتوفر',
+    };
+
+    final clay = FactoryData.getProductById('ac_thulth_clay')!;
+    final musallah = FactoryData.getProductById('ac_thulth_musallah')!;
+    expect(clay.galleryImages.length, 11);
+    expect(musallah.galleryImages.length, 11);
+
+    for (final product in [clay, musallah]) {
+      final expectedTitle = product.id == 'ac_thulth_clay'
+          ? 'مكيف ثلث جدار طين'
+          : 'مكيف ثلث جدار مسلح';
+
+      for (int i = 0; i < product.galleryImages.length; i++) {
+        final imageUrl = product.galleryImages[i];
+        final imageNum = i + 1;
+        final uri = WhatsAppInquiryHelper.buildWhatsAppUri(
+          phone: '777416219',
+          product: product,
+          imageUrl: imageUrl,
+          imageIndex: i,
+        );
+        expect(uri.startsWith('https://wa.me/967777416219?text='), isTrue);
+
+        final decoded = Uri.decodeComponent(uri.split('?text=')[1]);
+        final expectedDirectUrl =
+            'https://alsadeeq-alsayfi.pages.dev/assets/$imageUrl';
+        expect(
+          decoded,
+          equals([
+            'السلام عليكم ورحمة الله وبركاته:',
+            '',
+            'أرغب في الاستفسار عن المنتج التالي:',
+            '',
+            'المنتج: $expectedTitle',
+            '',
+            'موضوع الاستفسار: ${expectedTopics[imageNum]}',
+            '',
+            'الصورة المرجعية: $expectedDirectUrl',
+          ].join('\n')),
+        );
+      }
+    }
+  });
+
+  test('Product title updates automatically from subcategory and topics update from Admin CMS', () async {
+    final musallah = FactoryData.getProductById('ac_thulth_musallah')!;
+    const customSub = SubcategoryModel(
+      id: 'sub_ac_quarter',
+      parentCategoryId: 'air_conditioners',
+      title: 'مكيف ربع جدار مسلح مطور',
     );
 
-    // 2. Facade photos use «أنواع الواجهات»
-    expect(
-      WhatsAppInquiryHelper.resolveInquirySubject('assets/images/ac_thulth_07.jpg'),
-      'أنواع الواجهات',
+    final subMsg = WhatsAppInquiryHelper.buildInquiryMessage(
+      product: musallah,
+      subcategory: customSub,
+      imageUrl: musallah.galleryImages[5],
+      imageIndex: 5,
+    );
+    expect(subMsg, contains('المنتج: مكيف ربع جدار مسلح مطور'));
+    expect(subMsg, contains('موضوع الاستفسار: سعر القش الكرتوني والعادي'));
+
+    // Admin updates image 10 topic without rebuilding code
+    await SiteContentService.instance.updateText(
+      'waAcTopic10',
+      'تكلفة التركيب والتمديد الكهربائي',
+    );
+    final updatedMsg10 = WhatsAppInquiryHelper.buildInquiryMessage(
+      product: musallah,
+      imageUrl: musallah.galleryImages[9],
+      imageIndex: 9,
     );
     expect(
-      WhatsAppInquiryHelper.resolveInquirySubject('assets/images/ac_thulth_musallah_08.jpg'),
-      'أنواع الواجهات',
+      updatedMsg10,
+      contains('موضوع الاستفسار: تكلفة التركيب والتمديد الكهربائي'),
     );
 
-    // 3. Message contains product name, type/size, topic, direct URL, and proper encoding
-    final uri = WhatsAppInquiryHelper.buildWhatsAppUri(
-      phone: '777416219',
-      product: thulthClay,
-      imageUrl: 'assets/images/ac_thulth_07.jpg',
+    // Inline uploaded image falls back cleanly to a permanent photo anchor URL
+    final uploadedUri = WhatsAppInquiryHelper.resolveDirectImageUrl(
+      'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+      productId: musallah.id,
+      imageIndex: 6,
     );
-    expect(uri.startsWith('https://wa.me/967777416219?text='), isTrue);
-    final decoded = Uri.decodeComponent(uri.split('?text=')[1]);
-    expect(decoded, contains('مكيف ثلث طين'));
-    expect(decoded, contains('المكيفات'));
-    expect(decoded, contains('موضوع الاستفسار: أنواع الواجهات'));
     expect(
-      decoded,
-      contains('https://alsadeeq-alsayfi.pages.dev/assets/assets/images/ac_thulth_07.jpg'),
-    );
-
-    // 4. Jumbo includes size metadata automatically
-    final jumboMsg = WhatsAppInquiryHelper.buildInquiryMessage(
-      product: jumbo,
-      imageUrl: 'assets/images/large_ac_jumbo_spec.jpg',
-    );
-    expect(jumboMsg, contains('مكيف صحراوي كبير للمساحات الكبيرة (جامبو)'));
-    expect(jumboMsg, contains('كبير (جامبو)'));
-    expect(jumboMsg, contains('موضوع الاستفسار: السعر والتوفر'));
-    expect(
-      jumboMsg,
-      contains('https://alsadeeq-alsayfi.pages.dev/assets/assets/images/large_ac_jumbo_spec.jpg'),
+      uploadedUri,
+      'https://alsadeeq-alsayfi.pages.dev/product/ac_thulth_musallah?photo=7',
     );
   });
 
-  testWidgets('Every product photo on CategoryScreen and ProductDetailsScreen renders CompactWhatsAppButton',
+  testWidgets('Every photo on CategoryScreen and ProductDetailsScreen shows CompactWhatsAppButton',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    // Category screen shows one «استفسر عبر واتساب» button under each visible product photo
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -90,19 +142,20 @@ void main() {
     await tester.pump();
     expect(find.text('استفسر عبر واتساب'), findsWidgets);
 
-    // Product details gallery (11 photos for ac_thulth_clay) shows one button per image + 2 box buttons
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ProductDetailsScreen(
-            productId: 'ac_thulth_clay',
-            onNavigate: (_) {},
+    for (final pid in ['ac_thulth_clay', 'ac_thulth_musallah']) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ProductDetailsScreen(
+              productId: pid,
+              onNavigate: (_) {},
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
-    expect(find.text('استفسر عبر واتساب'), findsNWidgets(11));
-    expect(find.byType(CompactWhatsAppButton), findsNWidgets(13));
+      );
+      await tester.pump();
+      expect(find.text('استفسر عبر واتساب'), findsNWidgets(11));
+      expect(find.byType(CompactWhatsAppButton), findsNWidgets(13));
+    }
   });
 }
