@@ -12,6 +12,16 @@ enum AdminAuthStatus {
   authorized,
 }
 
+class PasswordResetResult {
+  final bool success;
+  final String message;
+
+  const PasswordResetResult({
+    required this.success,
+    required this.message,
+  });
+}
+
 class AdminAuthService extends ChangeNotifier {
   static final AdminAuthService _instance = AdminAuthService._internal();
   static AdminAuthService get instance => _instance;
@@ -22,19 +32,27 @@ class AdminAuthService extends ChangeNotifier {
   User? _user;
   String? _errorMessage;
   bool _isBusy = false;
+  bool _isResetBusy = false;
   bool _initialized = false;
   bool _testOverrideActive = false;
   bool _migrationsTriggered = false;
   Future<bool>? _inFlightVerification;
   String? _inFlightUid;
   StreamSubscription<User?>? _authSub;
+  Future<void> Function(String email)? _debugResetPasswordOverride;
+  String? _lastVerifyFailureMessage;
+  bool _lastVerifyRevokedSession = false;
 
   AdminAuthStatus get status => _status;
   User? get user => _user;
   String? get errorMessage => _errorMessage;
   bool get isBusy => _isBusy;
+  bool get isResetBusy => _isResetBusy;
   bool get isAuthorized => _status == AdminAuthStatus.authorized;
   String? get adminEmail => _user?.email;
+
+  static const String neutralResetConfirmationMessage =
+      'إذا كان البريد الإلكتروني مسجلاً في النظام، فقد تم إرسال رابط إعادة تعيين كلمة المرور إليه. يرجى التحقق من البريد الوارد أو مجلد الرسائل غير المرغوب فيها.';
 
   Future<void> init() async {
     if (_testOverrideActive) return;
@@ -87,10 +105,28 @@ class AdminAuthService extends ChangeNotifier {
       }
     } else {
       _migrationsTriggered = false;
-      _errorMessage =
-          'هذا الحساب مسجل في المصادقة، لكنه لا يملك صلاحية مدير معتمدة.';
-      _status = AdminAuthStatus.unauthorized;
+      if (_lastVerifyRevokedSession) {
+        await _clearRevokedSession();
+        _errorMessage = _lastVerifyFailureMessage ??
+            'انتهت صلاحية الجلسة أو تم تعطيل الحساب، يرجى تسجيل الدخول مجدداً.';
+        _status = AdminAuthStatus.unauthenticated;
+      } else {
+        _errorMessage = _lastVerifyFailureMessage ??
+            'هذا الحساب مسجل في المصادقة، لكنه لا يملك صلاحية مدير معتمدة.';
+        _status = AdminAuthStatus.unauthorized;
+      }
       notifyListeners();
+    }
+  }
+
+  Future<void> _clearRevokedSession() async {
+    _user = null;
+    _inFlightVerification = null;
+    _inFlightUid = null;
+    if (Firebase.apps.isNotEmpty) {
+      try {
+        await FirebaseAuth.instance.signOut();
+      } catch (_) {}
     }
   }
 
@@ -110,6 +146,8 @@ class AdminAuthService extends ChangeNotifier {
   }
 
   Future<bool> _verifyAdminAuthority(User user) async {
+    _lastVerifyFailureMessage = null;
+    _lastVerifyRevokedSession = false;
     try {
       final tokenResult = await user.getIdTokenResult(true);
       if (tokenResult.claims?['admin'] == true) {
@@ -120,15 +158,40 @@ class AdminAuthService extends ChangeNotifier {
           .collection('admins')
           .doc(user.uid)
           .get();
-      if (!adminDoc.exists) return false;
+      if (!adminDoc.exists) {
+        _lastVerifyFailureMessage =
+            'هذا الحساب غير مسجل في قائمة المدراء المعتمدة.';
+        return false;
+      }
 
       final data = adminDoc.data();
       if (data == null) return false;
-      return data['role'] == 'admin' && data['active'] == true;
+      final isActiveAdmin = data['role'] == 'admin' && data['active'] == true;
+      if (!isActiveAdmin) {
+        _lastVerifyFailureMessage =
+            'حساب المدير غير نشط أو لا يملك صلاحية role=admin.';
+      }
+      return isActiveAdmin;
+    } on FirebaseAuthException catch (e) {
+      debugPrint('Admin auth session verification error: ${e.code}');
+      if (e.code == 'user-disabled' ||
+          e.code == 'user-token-expired' ||
+          e.code == 'user-not-found' ||
+          e.code == 'invalid-user-token') {
+        _lastVerifyRevokedSession = true;
+        _lastVerifyFailureMessage = _mapAuthError(e.code);
+      }
+      return false;
     } catch (e) {
       debugPrint('Admin authority verification error: $e');
       return false;
     }
+  }
+
+  /// Validates an admin record payload strictly against expected production policy.
+  static bool isValidAdminRecord(Map<String, dynamic>? data) {
+    if (data == null) return false;
+    return data['role'] == 'admin' && data['active'] == true;
   }
 
   Future<bool> signIn({
@@ -136,6 +199,7 @@ class AdminAuthService extends ChangeNotifier {
     required String password,
   }) async {
     if (_testOverrideActive) return _status == AdminAuthStatus.authorized;
+    if (_isBusy) return false;
 
     final cleanEmail = email.trim();
     if (cleanEmail.isEmpty || password.isEmpty) {
@@ -170,9 +234,16 @@ class AdminAuthService extends ChangeNotifier {
       _user = signedUser;
       if (!allowed) {
         _migrationsTriggered = false;
-        _errorMessage =
-            'هذا الحساب مسجل في المصادقة، لكنه لا يملك صلاحية مدير معتمدة.';
-        _status = AdminAuthStatus.unauthorized;
+        if (_lastVerifyRevokedSession) {
+          await _clearRevokedSession();
+          _errorMessage = _lastVerifyFailureMessage ??
+              'انتهت صلاحية الجلسة أو تم تعطيل الحساب.';
+          _status = AdminAuthStatus.unauthenticated;
+        } else {
+          _errorMessage = _lastVerifyFailureMessage ??
+              'هذا الحساب مسجل في المصادقة، لكنه لا يملك صلاحية مدير معتمدة.';
+          _status = AdminAuthStatus.unauthorized;
+        }
         return false;
       }
 
@@ -195,11 +266,92 @@ class AdminAuthService extends ChangeNotifier {
     }
   }
 
+  Future<PasswordResetResult> sendPasswordResetEmail({
+    required String email,
+  }) async {
+    if (_isResetBusy) {
+      return const PasswordResetResult(
+        success: false,
+        message: 'جاري إرسال طلب إعادة التعيين بالفعل، يرجى الانتظار.',
+      );
+    }
+
+    final cleanEmail = email.trim();
+    if (cleanEmail.isEmpty ||
+        !cleanEmail.contains('@') ||
+        !cleanEmail.contains('.')) {
+      return const PasswordResetResult(
+        success: false,
+        message: 'يرجى إدخال بريد إلكتروني صحيح.',
+      );
+    }
+
+    if (Firebase.apps.isEmpty && _debugResetPasswordOverride == null) {
+      return const PasswordResetResult(
+        success: false,
+        message: 'تعذر الاتصال بخدمة المصادقة السحابية (Firebase).',
+      );
+    }
+
+    _isResetBusy = true;
+    notifyListeners();
+
+    try {
+      if (_debugResetPasswordOverride != null) {
+        await _debugResetPasswordOverride!(cleanEmail);
+      } else {
+        await FirebaseAuth.instance.sendPasswordResetEmail(email: cleanEmail);
+      }
+      return const PasswordResetResult(
+        success: true,
+        message: neutralResetConfirmationMessage,
+      );
+    } on FirebaseAuthException catch (e) {
+      // Security: never disclose whether an email address is registered
+      if (e.code == 'user-not-found') {
+        return const PasswordResetResult(
+          success: true,
+          message: neutralResetConfirmationMessage,
+        );
+      }
+      return PasswordResetResult(
+        success: false,
+        message: _mapResetError(e.code),
+      );
+    } catch (e) {
+      debugPrint('Password reset error: $e');
+      return const PasswordResetResult(
+        success: false,
+        message: 'تعذر إرسال رابط إعادة التعيين، يرجى التحقق من الاتصال والمحاولة مجدداً.',
+      );
+    } finally {
+      _isResetBusy = false;
+      notifyListeners();
+    }
+  }
+
+  String _mapResetError(String code) {
+    switch (code) {
+      case 'invalid-email':
+        return 'صيغة البريد الإلكتروني غير صحيحة.';
+      case 'too-many-requests':
+        return 'تم إرسال عدة طلبات متتالية، يرجى الانتظار قليلاً ثم إعادة المحاولة.';
+      case 'network-request-failed':
+        return 'تعذر الاتصال بالإنترنت، يرجى التحقق من الشبكة والمحاولة مجدداً.';
+      default:
+        return 'تعذر معالجة طلب إعادة تعيين كلمة المرور حالياً، يرجى المحاولة لاحقاً.';
+    }
+  }
+
   Future<void> signOut() async {
     _errorMessage = null;
     _migrationsTriggered = false;
     _inFlightVerification = null;
     _inFlightUid = null;
+    _isBusy = false;
+    _isResetBusy = false;
+    _lastVerifyFailureMessage = null;
+    _lastVerifyRevokedSession = false;
     if (_testOverrideActive) {
       _user = null;
       _status = AdminAuthStatus.unauthenticated;
@@ -246,12 +398,24 @@ class AdminAuthService extends ChangeNotifier {
   }
 
   @visibleForTesting
+  void debugSetResetPasswordOverride(
+    Future<void> Function(String email)? handler,
+  ) {
+    _debugResetPasswordOverride = handler;
+  }
+
+  @visibleForTesting
   void debugResetTestOverride() {
     _testOverrideActive = false;
     _migrationsTriggered = false;
+    _debugResetPasswordOverride = null;
+    _lastVerifyFailureMessage = null;
+    _lastVerifyRevokedSession = false;
+    _user = null;
     _status = AdminAuthStatus.unauthenticated;
     _errorMessage = null;
     _isBusy = false;
+    _isResetBusy = false;
     notifyListeners();
   }
 

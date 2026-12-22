@@ -16,23 +16,58 @@ class AdminLoginScreen extends StatefulWidget {
 
 class _AdminLoginScreenState extends State<AdminLoginScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _resetFormKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
+  final _resetEmailCtrl = TextEditingController();
   bool _obscurePassword = true;
+  bool _showResetPassword = false;
+  PasswordResetResult? _resetResult;
 
   @override
   void dispose() {
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
+    _resetEmailCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
+    if (AdminAuthService.instance.isBusy) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     await AdminAuthService.instance.signIn(
       email: _emailCtrl.text,
       password: _passwordCtrl.text,
     );
+  }
+
+  void _openResetView() {
+    setState(() {
+      _showResetPassword = true;
+      _resetResult = null;
+      if (_resetEmailCtrl.text.trim().isEmpty &&
+          _emailCtrl.text.trim().isNotEmpty) {
+        _resetEmailCtrl.text = _emailCtrl.text.trim();
+      }
+    });
+  }
+
+  void _backToLoginView() {
+    setState(() {
+      _showResetPassword = false;
+      _resetResult = null;
+    });
+  }
+
+  Future<void> _submitReset() async {
+    if (AdminAuthService.instance.isResetBusy) return;
+    if (!(_resetFormKey.currentState?.validate() ?? false)) return;
+    final result = await AdminAuthService.instance.sendPasswordResetEmail(
+      email: _resetEmailCtrl.text,
+    );
+    if (mounted) {
+      setState(() => _resetResult = result);
+    }
   }
 
   @override
@@ -87,7 +122,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                         )
                       : isUnauthorized
                           ? _buildUnauthorizedView(auth)
-                          : _buildLoginForm(auth),
+                          : _showResetPassword
+                              ? _buildResetPasswordForm(auth)
+                              : _buildLoginForm(auth),
                 ),
               ),
             ),
@@ -279,7 +316,22 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               return null;
             },
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 8),
+
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: auth.isBusy ? null : _openResetView,
+              child: const Text(
+                'نسيت كلمة المرور؟',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryGreen,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
 
           ElevatedButton.icon(
             onPressed: auth.isBusy ? null : _submit,
@@ -307,6 +359,146 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             onPressed: widget.onOpenStorefront,
             icon: const Icon(Icons.storefront_rounded, size: 17),
             label: const Text('العودة إلى الموقع الرسمي'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildResetPasswordForm(AdminAuthService auth) {
+    final result = _resetResult;
+    return Form(
+      key: _resetFormKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.primaryGreen.withAlpha(24),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.lock_reset_rounded,
+                size: 38,
+                color: AppColors.primaryGreen,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'استعادة كلمة المرور',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'أدخل البريد الإلكتروني لإرسال رابط إعادة تعيين كلمة المرور عبر Firebase',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: Color(0xFF64748B),
+            ),
+          ),
+          const SizedBox(height: 20),
+          if (result != null) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: result.success
+                    ? const Color(0xFFECFDF5)
+                    : const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: result.success
+                      ? const Color(0xFFA7F3D0)
+                      : const Color(0xFFFECACA),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    result.success
+                        ? Icons.mark_email_read_outlined
+                        : Icons.error_outline_rounded,
+                    color: result.success
+                        ? const Color(0xFF059669)
+                        : const Color(0xFFDC2626),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      result.message,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: result.success
+                            ? const Color(0xFF065F46)
+                            : const Color(0xFF991B1B),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          TextFormField(
+            controller: _resetEmailCtrl,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.email],
+            onFieldSubmitted: (_) => _submitReset(),
+            decoration: const InputDecoration(
+              labelText: 'البريد الإلكتروني للمدير',
+              prefixIcon: Icon(Icons.email_outlined),
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) {
+              final text = (value ?? '').trim();
+              if (text.isEmpty || !text.contains('@') || !text.contains('.')) {
+                return 'يرجى إدخال بريد إلكتروني صحيح';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 18),
+          ElevatedButton.icon(
+            onPressed: auth.isResetBusy ? null : _submitReset,
+            icon: auth.isResetBusy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.send_rounded),
+            label: Text(
+              auth.isResetBusy
+                  ? 'جاري إرسال الرابط...'
+                  : 'إرسال رابط إعادة التعيين',
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryGreen,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 15),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextButton.icon(
+            onPressed: auth.isResetBusy ? null : _backToLoginView,
+            icon: const Icon(Icons.arrow_back_rounded, size: 17),
+            label: const Text('العودة إلى تسجيل الدخول'),
           ),
         ],
       ),

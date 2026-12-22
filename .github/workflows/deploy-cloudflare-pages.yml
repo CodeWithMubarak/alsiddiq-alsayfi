@@ -5,6 +5,16 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Target Cloudflare Pages project to deploy'
+        required: false
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - admin
+          - storefront
 
 jobs:
   build_and_deploy:
@@ -28,6 +38,56 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Detect deploy targets
+        id: targets
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TARGET="${{ inputs.target }}"
+            if [ "$TARGET" = "admin" ]; then
+              echo "storefront=false" >> "$GITHUB_OUTPUT"
+              echo "admin=true" >> "$GITHUB_OUTPUT"
+            elif [ "$TARGET" = "storefront" ]; then
+              echo "storefront=true" >> "$GITHUB_OUTPUT"
+              echo "admin=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "storefront=true" >> "$GITHUB_OUTPUT"
+              echo "admin=true" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "storefront=true" >> "$GITHUB_OUTPUT"
+            echo "admin=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}" || true)
+          STOREFRONT=false
+          ADMIN=false
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              lib/main.dart|lib/presentation/routes/*|lib/presentation/screens/home/*|lib/presentation/screens/category/*|lib/presentation/screens/product_details/*|lib/presentation/screens/contact/*|lib/presentation/screens/main_shell.dart)
+                STOREFRONT=true
+                ;;
+              lib/main_admin.dart|lib/data/services/admin_auth_service.dart|lib/presentation/screens/admin/*|alsadeeq_admin_qr_*)
+                ADMIN=true
+                ;;
+              lib/core/*|lib/data/models/*|lib/data/mock_data/*|lib/data/services/catalog_service.dart|lib/data/services/image_upload_helper*|lib/presentation/widgets/*|lib/firebase_options.dart|web/*|assets/*|pubspec.*)
+                STOREFRONT=true
+                ADMIN=true
+                ;;
+              .github/workflows/deploy-cloudflare-pages.yml)
+                ADMIN=true
+                ;;
+            esac
+          done <<< "$CHANGED"
+          echo "storefront=$STOREFRONT" >> "$GITHUB_OUTPUT"
+          echo "admin=$ADMIN" >> "$GITHUB_OUTPUT"
+
       - name: Run static analysis
         run: flutter analyze
 
@@ -35,6 +95,7 @@ jobs:
         run: flutter test
 
       - name: Build Standalone Admin Web App
+        if: steps.targets.outputs.admin == 'true'
         run: |
           rm -rf .dart_tool/flutter_build build/admin
           flutter build web -t lib/main_admin.dart --output build/admin --release --no-tree-shake-icons
@@ -43,6 +104,7 @@ jobs:
           test -f build/admin/_headers
 
       - name: Build Official Storefront Web App
+        if: steps.targets.outputs.storefront == 'true'
         run: |
           rm -rf .dart_tool/flutter_build build/web
           flutter build web -t lib/main.dart --output build/web --release --no-tree-shake-icons
@@ -51,6 +113,7 @@ jobs:
           test -f build/web/_headers
 
       - name: Ensure Storefront Pages project exists
+        if: steps.targets.outputs.storefront == 'true'
         uses: cloudflare/wrangler-action@v4
         continue-on-error: true
         with:
@@ -59,6 +122,7 @@ jobs:
           command: pages project create alsadeeq-alsayfi --production-branch=main
 
       - name: Deploy Storefront to Cloudflare Pages
+        if: steps.targets.outputs.storefront == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -67,6 +131,7 @@ jobs:
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Ensure Admin Portal Pages project exists
+        if: steps.targets.outputs.admin == 'true'
         uses: cloudflare/wrangler-action@v4
         continue-on-error: true
         with:
@@ -75,6 +140,7 @@ jobs:
           command: pages project create alsadeeq-alsayfi-admin --production-branch=main
 
       - name: Deploy Admin Portal to Cloudflare Pages
+        if: steps.targets.outputs.admin == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

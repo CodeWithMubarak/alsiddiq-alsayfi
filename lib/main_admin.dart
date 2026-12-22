@@ -24,8 +24,37 @@ void main() async {
   runApp(const AlsiddiqAdminApp());
 }
 
-class AlsiddiqAdminApp extends StatelessWidget {
+class AlsiddiqAdminApp extends StatefulWidget {
   const AlsiddiqAdminApp({super.key});
+
+  @override
+  State<AlsiddiqAdminApp> createState() => _AlsiddiqAdminAppState();
+}
+
+class _AlsiddiqAdminAppState extends State<AlsiddiqAdminApp> {
+  final GlobalKey<NavigatorState> _navigatorKey =
+      GlobalKey<NavigatorState>(debugLabel: 'adminNavigator');
+
+  @override
+  void initState() {
+    super.initState();
+    AdminAuthService.instance.addListener(_onAuthChanged);
+  }
+
+  @override
+  void dispose() {
+    AdminAuthService.instance.removeListener(_onAuthChanged);
+    super.dispose();
+  }
+
+  void _onAuthChanged() {
+    // Immediately dismiss any open modal dialogs/sub-routes if session ends
+    if (!AdminAuthService.instance.isAuthorized) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      });
+    }
+  }
 
   Future<void> _openOfficialStore(String route) async {
     final normalized = (route.isEmpty || route == '/') ? '' : '/#$route';
@@ -35,9 +64,30 @@ class AlsiddiqAdminApp extends StatelessWidget {
     }
   }
 
+  Widget _buildAuthGate() {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: ListenableBuilder(
+        listenable: AdminAuthService.instance,
+        builder: (context, _) {
+          if (!AdminAuthService.instance.isAuthorized) {
+            return AdminLoginScreen(
+              onOpenStorefront: () => _openOfficialStore('/'),
+            );
+          }
+          return AdminDashboardScreen(
+            isStandalone: true,
+            onNavigate: _openOfficialStore,
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'لوحة إدارة الموقع | ${AppStrings.appTitle}',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
@@ -52,23 +102,13 @@ class AlsiddiqAdminApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: ListenableBuilder(
-          listenable: AdminAuthService.instance,
-          builder: (context, _) {
-            if (!AdminAuthService.instance.isAuthorized) {
-              return AdminLoginScreen(
-                onOpenStorefront: () => _openOfficialStore('/'),
-              );
-            }
-            return AdminDashboardScreen(
-              isStandalone: true,
-              onNavigate: _openOfficialStore,
-            );
-          },
-        ),
+      onGenerateRoute: (_) => MaterialPageRoute<void>(
+        builder: (_) => _buildAuthGate(),
       ),
+      onUnknownRoute: (_) => MaterialPageRoute<void>(
+        builder: (_) => _buildAuthGate(),
+      ),
+      home: _buildAuthGate(),
     );
   }
 }
