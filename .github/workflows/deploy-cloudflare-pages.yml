@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -65,6 +67,12 @@ jobs:
           fi
 
           CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}" || true)
+          if [ -z "$CHANGED" ]; then
+            echo "No diff found; defaulting to admin=true, storefront=false"
+            echo "storefront=false" >> "$GITHUB_OUTPUT"
+            echo "admin=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           STOREFRONT=false
           ADMIN=false
           while IFS= read -r file; do
