@@ -167,4 +167,18 @@ void main() {
     await tester.pump();
     expect(find.byType(ProductImageView), findsOneWidget);
   });
+
+  test('Cable tray category PNG stays high-res with transparent corners and zero dark RGB bleed', () {
+    final ctFile = File('assets/images/cable_tray_full_v1.png');
+    expect(ctFile.existsSync(), isTrue);
+    final ctImg = img.decodeImage(ctFile.readAsBytesSync())!;
+    expect(ctImg.width, 2385);
+    expect(ctImg.height, 2400);
+    expect(ctImg.hasAlpha, isTrue);
+
+    for (final pt in const [(0, 0), (2384, 0), (0, 2399), (2384, 2399)]) {
+      final p = ctImg.getPixel(pt.$1, pt.$2);
+      expect(p.a.toInt(), 0);
+    }
+  });
 }

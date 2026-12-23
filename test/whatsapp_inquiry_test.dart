@@ -29,11 +29,11 @@ void main() {
       3: 'السعر والتوفر',
       4: 'السعر والتوفر',
       5: 'السعر والتوفر',
-      6: 'سعر القش الكرتوني والعادي',
-      7: 'أنواع الواجهات',
-      8: 'سعر الفيبر جلاس',
+      6: 'السعر والتوفر',
+      7: 'أنواع القش',
+      8: 'أنواع الواجهات',
       9: 'السعر والتوفر',
-      10: 'السعر والتوفر',
+      10: 'سعر الفيبر جلاس',
       11: 'السعر والتوفر',
     };
 
@@ -90,11 +90,19 @@ void main() {
     final subMsg = WhatsAppInquiryHelper.buildInquiryMessage(
       product: musallah,
       subcategory: customSub,
-      imageUrl: musallah.galleryImages[5],
-      imageIndex: 5,
+      imageUrl: musallah.galleryImages[6],
+      imageIndex: 6,
     );
     expect(subMsg, contains('المنتج: مكيف ربع جدار مسلح مطور'));
-    expect(subMsg, contains('موضوع الاستفسار: سعر القش الكرتوني والعادي'));
+    expect(subMsg, contains('موضوع الاستفسار: أنواع القش'));
+
+    // Default image 10 topic before override is «سعر الفيبر جلاس»
+    final defaultMsg10 = WhatsAppInquiryHelper.buildInquiryMessage(
+      product: musallah,
+      imageUrl: musallah.galleryImages[9],
+      imageIndex: 9,
+    );
+    expect(defaultMsg10, contains('موضوع الاستفسار: سعر الفيبر جلاس'));
 
     // Admin updates image 10 topic without rebuilding code
     await SiteContentService.instance.updateText(

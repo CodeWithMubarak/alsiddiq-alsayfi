@@ -12,7 +12,7 @@ class WhatsAppInquiryHelper {
   static const String defaultSalesPhone = '777416219';
 
   static const String subjectPriceAndAvailability = 'السعر والتوفر';
-  static const String subjectStrawTypes = 'سعر القش الكرتوني والعادي';
+  static const String subjectStrawTypes = 'أنواع القش';
   static const String subjectFacadeTypes = 'أنواع الواجهات';
   static const String subjectFiberglassPrice = 'سعر الفيبر جلاس';
 
@@ -24,11 +24,11 @@ class WhatsAppInquiryHelper {
     3: subjectPriceAndAvailability,
     4: subjectPriceAndAvailability,
     5: subjectPriceAndAvailability,
-    6: subjectStrawTypes,
-    7: subjectFacadeTypes,
-    8: subjectFiberglassPrice,
+    6: subjectPriceAndAvailability,
+    7: subjectStrawTypes,
+    8: subjectFacadeTypes,
     9: subjectPriceAndAvailability,
-    10: subjectPriceAndAvailability,
+    10: subjectFiberglassPrice,
     11: subjectPriceAndAvailability,
   };
 

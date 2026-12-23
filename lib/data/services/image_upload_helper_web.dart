@@ -113,6 +113,25 @@ Future<String> _encodeWebFileLosslessFirst(
           return pngUrl;
         }
       }
+
+      // Preserve alpha transparency via WebP before ever falling back to opaque JPEG.
+      for (final step in const [
+        (dim: 1600, quality: 0.92),
+        (dim: 1200, quality: 0.88),
+        (dim: 960, quality: 0.84),
+        (dim: 820, quality: 0.78),
+      ]) {
+        final webpCanvas = _drawToCanvas(
+          imageElement,
+          maxDimension: step.dim,
+          fillWhiteBackground: false,
+        );
+        final webpUrl = webpCanvas.toDataURL('image/webp', step.quality.toJS);
+        if (webpUrl.startsWith('data:image/webp') &&
+            webpUrl.length <= maxBase64Chars) {
+          return webpUrl;
+        }
+      }
     }
 
     for (final step in const [

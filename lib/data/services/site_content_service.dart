@@ -582,20 +582,20 @@ class SiteContentService extends ChangeNotifier {
     SiteTextFieldDef(
       key: 'waAcTopic6',
       pageId: 'whatsapp_inquiries',
-      label: 'موضوع الاستفسار — الصورة 6 (القش)',
-      defaultValue: 'سعر القش الكرتوني والعادي',
+      label: 'موضوع الاستفسار — الصورة 6 (المكيفات الصغيرة)',
+      defaultValue: 'السعر والتوفر',
     ),
     SiteTextFieldDef(
       key: 'waAcTopic7',
       pageId: 'whatsapp_inquiries',
-      label: 'موضوع الاستفسار — الصورة 7 (الواجهات)',
-      defaultValue: 'أنواع الواجهات',
+      label: 'موضوع الاستفسار — الصورة 7 (أنواع القش)',
+      defaultValue: 'أنواع القش',
     ),
     SiteTextFieldDef(
       key: 'waAcTopic8',
       pageId: 'whatsapp_inquiries',
-      label: 'موضوع الاستفسار — الصورة 8 (الفيبر جلاس)',
-      defaultValue: 'سعر الفيبر جلاس',
+      label: 'موضوع الاستفسار — الصورة 8 (أنواع الواجهات)',
+      defaultValue: 'أنواع الواجهات',
     ),
     SiteTextFieldDef(
       key: 'waAcTopic9',
@@ -606,13 +606,13 @@ class SiteContentService extends ChangeNotifier {
     SiteTextFieldDef(
       key: 'waAcTopic10',
       pageId: 'whatsapp_inquiries',
-      label: 'موضوع الاستفسار — الصورة 10 (مؤقت)',
-      defaultValue: 'السعر والتوفر',
+      label: 'موضوع الاستفسار — الصورة 10 (الفيبر جلاس)',
+      defaultValue: 'سعر الفيبر جلاس',
     ),
     SiteTextFieldDef(
       key: 'waAcTopic11',
       pageId: 'whatsapp_inquiries',
-      label: 'موضوع الاستفسار — الصورة 11 (مؤقت)',
+      label: 'موضوع الاستفسار — الصورة 11 (المكيفات الصغيرة)',
       defaultValue: 'السعر والتوفر',
     ),
   ];
