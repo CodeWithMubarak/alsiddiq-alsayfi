@@ -1364,7 +1364,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                   TextField(
                     controller: shortDescCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'وصف تسويقي مختصر',
+                      labelText:
+                          'وصف تسويقي مختصر (يظهر أسفل صورة المنتج في بطاقة القسم)',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -1372,9 +1373,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
 
                   TextField(
                     controller: detailedDescCtrl,
-                    maxLines: 2,
+                    maxLines: 3,
                     decoration: const InputDecoration(
-                      labelText: 'الوصف التفصيلي للمنتج',
+                      labelText:
+                          'الوصف التفصيلي / نقاط المزايا (كل سطر يظهر كنقطة ✓ أسفل الوصف)',
                       border: OutlineInputBorder(),
                     ),
                   ),

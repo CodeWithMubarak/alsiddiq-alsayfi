@@ -17,8 +17,10 @@ void main() async {
   } catch (e) {
     debugPrint('Firebase initialization notice: $e');
   }
-  await CatalogService.instance.init();
-  await SiteContentService.instance.init();
+  await Future.wait([
+    CatalogService.instance.init(),
+    SiteContentService.instance.init(),
+  ]);
   runApp(const AlsiddiqFactoryApp());
 }
 

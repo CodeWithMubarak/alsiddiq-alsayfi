@@ -7,8 +7,6 @@ import '../../../data/models/product_model.dart';
 import '../../../data/models/subcategory_model.dart';
 import '../../../data/services/catalog_service.dart';
 import '../../../data/services/site_content_service.dart';
-import '../../../data/services/whatsapp_inquiry_helper.dart';
-import '../../widgets/compact_whatsapp_button.dart';
 import '../../widgets/product_image_view.dart';
 import '../../widgets/responsive_layout.dart';
 
@@ -429,33 +427,49 @@ class _CategoryScreenState extends State<CategoryScreen> {
     ProductModel product, {
     bool fillRowHeight = false,
   }) {
-    final bool isThulthClay = product.id == 'ac_thulth_clay';
-    final bool isThulthMusallah = product.id == 'ac_thulth_musallah';
-    final String cardTitle = isThulthClay ? 'مكيف ثلث جدار طين' : product.name;
-    final String cardDescription = isThulthClay
-        ? 'مكيف صحراوي بحجم ثلث، مناسب لجدار الطين ويوفر تبريدًا قويًا للمساحات الواسعة.'
-        : (isThulthMusallah
-            ? 'مكيف صحراوي بحجم ثلث، مناسب لجدار المسلح والبلك ويوفر تبريدًا قويًا للمساحات الواسعة.'
-            : (product.shortDescription.trim().isNotEmpty
-                ? product.shortDescription.trim()
-                : product.detailedDescription.trim()));
-    final List<String> cardHighlights = isThulthClay
-        ? const [
-            'مناسب للتركيب على جدار طين',
-            'دفع هواء قوي وتبريد فعّال',
-            'صناعة محلية بجودة موثوقة',
-          ]
-        : (isThulthMusallah
-            ? const [
-                'مناسب للتركيب على جدار مسلح أو بلك',
-                'دفع هواء قوي وتبريد فعّال',
-                'صناعة محلية بجودة موثوقة',
-              ]
-            : (product.specifications.isNotEmpty
-                ? product.specifications.entries
-                    .take(3)
-                    .map((e) => '${e.key}: ${e.value}')
-                    .toList()
+    final bool isThulthTemplate = product.id == 'ac_thulth_clay' ||
+        product.id == 'ac_thulth_musallah';
+    final bool isMusallahNamed = product.name.contains('مسلح') ||
+        (!product.name.contains('طين') && product.id == 'ac_thulth_musallah');
+    final String cardTitle = product.name.trim().isNotEmpty
+        ? product.name.trim()
+        : 'مكيف ثلث جدار مسلح';
+
+    final String shortText = product.shortDescription.trim();
+    final String detailedText = product.detailedDescription.trim();
+    final String cardDescription = shortText.isNotEmpty
+        ? shortText
+        : (isThulthTemplate
+            ? (isMusallahNamed
+                ? 'مكيف صحراوي بحجم ثلث، مناسب لجدار المسلح والبلك ويوفر تبريدًا قويًا للمساحات الواسعة.'
+                : 'مكيف صحراوي بحجم ثلث، مناسب لجدار الطين ويوفر تبريدًا قويًا للمساحات الواسعة.')
+            : detailedText);
+
+    final List<String> detailedBullets = detailedText
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .take(4)
+        .toList();
+    final List<String> cardHighlights = product.specifications.isNotEmpty
+        ? product.specifications.entries
+            .take(3)
+            .map((e) => '${e.key}: ${e.value}')
+            .toList()
+        : (detailedBullets.isNotEmpty
+            ? detailedBullets
+            : (isThulthTemplate
+                ? (isMusallahNamed
+                    ? const [
+                        'مناسب للتركيب على جدار مسلح أو بلك',
+                        'دفع هواء قوي وتبريد فعّال',
+                        'صناعة محلية بجودة موثوقة',
+                      ]
+                    : const [
+                        'مناسب للتركيب على جدار طين',
+                        'دفع هواء قوي وتبريد فعّال',
+                        'صناعة محلية بجودة موثوقة',
+                      ])
                 : [
                     if (product.badge.trim().isNotEmpty) product.badge.trim(),
                     if (product.code.trim().isNotEmpty)
@@ -506,7 +520,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 ),
               ),
 
-              // Main Image as-is (Thulth Clay template across all products)
+              // Main Image as-is (Thulth template across all products)
               ProductImageView(
                 imageUrl: product.imageUrl,
                 width: double.infinity,
@@ -518,41 +532,6 @@ class _CategoryScreenState extends State<CategoryScreen> {
                     Icons.precision_manufacturing_rounded,
                     size: 48,
                     color: AppColors.primaryGreen,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Align(
-                  alignment: Alignment.center,
-                  child: CompactWhatsAppButton(
-                    label: 'استفسر عبر واتساب',
-                    onPressed: () {
-                      final waPhone = SiteContentService.instance.nonEmptyText(
-                        'whatsappPrimary',
-                        WhatsAppInquiryHelper.defaultSalesPhone,
-                      );
-                      final category = CatalogService.instance.getCategoryById(
-                        product.categoryId,
-                      );
-                      final subcategory = CatalogService.instance
-                              .getSubcategoryById(product.subcategoryId) ??
-                          (_selectedSubcategoryId != null
-                              ? CatalogService.instance.getSubcategoryById(
-                                  _selectedSubcategoryId!,
-                                )
-                              : null);
-                      final waUrl = WhatsAppInquiryHelper.buildWhatsAppUri(
-                        phone: waPhone,
-                        product: product,
-                        imageUrl: product.imageUrl,
-                        imageIndex: 0,
-                        category: category,
-                        subcategory: subcategory,
-                      );
-                      WhatsAppInquiryHelper.launchWhatsAppUrl(waUrl);
-                    },
                   ),
                 ),
               ),

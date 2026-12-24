@@ -39,6 +39,7 @@ class AdminAuthService extends ChangeNotifier {
   bool _migrationsTriggered = false;
   Future<bool>? _inFlightVerification;
   String? _inFlightUid;
+  String? _verifiedAdminUid;
   StreamSubscription<User?>? _authSub;
   Future<void> Function(String email)? _debugResetPasswordOverride;
   String? _lastVerifyFailureMessage;
@@ -65,6 +66,26 @@ class AdminAuthService extends ChangeNotifier {
       return;
     }
 
+    if (kIsWeb) {
+      try {
+        await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
+      } catch (e) {
+        debugPrint('Auth persistence notice: $e');
+      }
+    }
+
+    User? initialUser = FirebaseAuth.instance.currentUser;
+    if (initialUser == null) {
+      try {
+        initialUser = await FirebaseAuth.instance
+            .authStateChanges()
+            .first
+            .timeout(const Duration(seconds: 3));
+      } catch (_) {
+        initialUser = FirebaseAuth.instance.currentUser;
+      }
+    }
+
     if (!_initialized) {
       _initialized = true;
       _authSub = FirebaseAuth.instance.idTokenChanges().listen(
@@ -72,7 +93,7 @@ class AdminAuthService extends ChangeNotifier {
       );
     }
 
-    await _handleAuthUserChanged(FirebaseAuth.instance.currentUser);
+    await _handleAuthUserChanged(initialUser);
   }
 
   Future<void> _handleAuthUserChanged(User? user) async {
@@ -80,6 +101,7 @@ class AdminAuthService extends ChangeNotifier {
     _user = user;
 
     if (user == null) {
+      _verifiedAdminUid = null;
       _migrationsTriggered = false;
       _inFlightVerification = null;
       _inFlightUid = null;
@@ -88,15 +110,22 @@ class AdminAuthService extends ChangeNotifier {
       return;
     }
 
-    if (!_isBusy) {
+    final bool keepActiveDashboard =
+        _verifiedAdminUid == user.uid && _status == AdminAuthStatus.authorized;
+
+    if (!_isBusy && !keepActiveDashboard) {
       _status = AdminAuthStatus.loading;
       notifyListeners();
     }
 
-    final bool allowed = await _verifyAdminAuthorityDeduplicated(user);
+    final bool allowed = await _verifyAdminAuthorityDeduplicated(
+      user,
+      allowCachedOnTransientError: keepActiveDashboard,
+    );
     if (_testOverrideActive) return;
 
     if (allowed) {
+      _verifiedAdminUid = user.uid;
       _errorMessage = null;
       _status = AdminAuthStatus.authorized;
       SiteContentService.instance.attachAdminRevisionsListener();
@@ -106,6 +135,7 @@ class AdminAuthService extends ChangeNotifier {
         await CatalogService.instance.runAdminMigrations();
       }
     } else {
+      _verifiedAdminUid = null;
       _migrationsTriggered = false;
       SiteContentService.instance.detachAdminRevisionsListener();
       if (_lastVerifyRevokedSession) {
@@ -123,6 +153,7 @@ class AdminAuthService extends ChangeNotifier {
   }
 
   Future<void> _clearRevokedSession() async {
+    _verifiedAdminUid = null;
     _user = null;
     _inFlightVerification = null;
     _inFlightUid = null;
@@ -133,12 +164,18 @@ class AdminAuthService extends ChangeNotifier {
     }
   }
 
-  Future<bool> _verifyAdminAuthorityDeduplicated(User user) {
+  Future<bool> _verifyAdminAuthorityDeduplicated(
+    User user, {
+    bool allowCachedOnTransientError = false,
+  }) {
     if (_inFlightVerification != null && _inFlightUid == user.uid) {
       return _inFlightVerification!;
     }
     _inFlightUid = user.uid;
-    final future = _verifyAdminAuthority(user).whenComplete(() {
+    final future = _verifyAdminAuthority(
+      user,
+      allowCachedOnTransientError: allowCachedOnTransientError,
+    ).whenComplete(() {
       if (_inFlightUid == user.uid) {
         _inFlightVerification = null;
         _inFlightUid = null;
@@ -148,11 +185,33 @@ class AdminAuthService extends ChangeNotifier {
     return future;
   }
 
-  Future<bool> _verifyAdminAuthority(User user) async {
+  bool _isHardRevocationCode(String code) {
+    return code == 'user-disabled' ||
+        code == 'user-token-expired' ||
+        code == 'user-not-found' ||
+        code == 'invalid-user-token';
+  }
+
+  Future<bool> _verifyAdminAuthority(
+    User user, {
+    bool allowCachedOnTransientError = false,
+  }) async {
     _lastVerifyFailureMessage = null;
     _lastVerifyRevokedSession = false;
     try {
-      final tokenResult = await user.getIdTokenResult(true);
+      IdTokenResult? tokenResult;
+      try {
+        tokenResult = await user.getIdTokenResult(!allowCachedOnTransientError);
+      } on FirebaseAuthException catch (e) {
+        if (_isHardRevocationCode(e.code)) {
+          _lastVerifyRevokedSession = true;
+          _lastVerifyFailureMessage = _mapAuthError(e.code);
+          return false;
+        }
+        // Transient wake-up / network hiccup: inspect cached token cleanly
+        tokenResult = await user.getIdTokenResult(false);
+      }
+
       if (tokenResult.claims?['admin'] == true) {
         return true;
       }
@@ -177,16 +236,30 @@ class AdminAuthService extends ChangeNotifier {
       return isActiveAdmin;
     } on FirebaseAuthException catch (e) {
       debugPrint('Admin auth session verification error: ${e.code}');
-      if (e.code == 'user-disabled' ||
-          e.code == 'user-token-expired' ||
-          e.code == 'user-not-found' ||
-          e.code == 'invalid-user-token') {
+      if (_isHardRevocationCode(e.code)) {
         _lastVerifyRevokedSession = true;
         _lastVerifyFailureMessage = _mapAuthError(e.code);
+        return false;
+      }
+      if (allowCachedOnTransientError && _verifiedAdminUid == user.uid) {
+        return true;
+      }
+      return false;
+    } on FirebaseException catch (e) {
+      debugPrint('Admin Firestore verification notice: ${e.code}');
+      if (allowCachedOnTransientError &&
+          _verifiedAdminUid == user.uid &&
+          (e.code == 'unavailable' ||
+              e.code == 'deadline-exceeded' ||
+              e.code == 'aborted')) {
+        return true;
       }
       return false;
     } catch (e) {
       debugPrint('Admin authority verification error: $e');
+      if (allowCachedOnTransientError && _verifiedAdminUid == user.uid) {
+        return true;
+      }
       return false;
     }
   }
@@ -236,6 +309,7 @@ class AdminAuthService extends ChangeNotifier {
       final allowed = await _verifyAdminAuthorityDeduplicated(signedUser);
       _user = signedUser;
       if (!allowed) {
+        _verifiedAdminUid = null;
         _migrationsTriggered = false;
         if (_lastVerifyRevokedSession) {
           await _clearRevokedSession();
@@ -250,6 +324,7 @@ class AdminAuthService extends ChangeNotifier {
         return false;
       }
 
+      _verifiedAdminUid = signedUser.uid;
       _status = AdminAuthStatus.authorized;
       SiteContentService.instance.attachAdminRevisionsListener();
       if (!_migrationsTriggered) {
@@ -349,6 +424,7 @@ class AdminAuthService extends ChangeNotifier {
 
   Future<void> signOut() async {
     _errorMessage = null;
+    _verifiedAdminUid = null;
     _migrationsTriggered = false;
     _inFlightVerification = null;
     _inFlightUid = null;
@@ -412,6 +488,7 @@ class AdminAuthService extends ChangeNotifier {
   @visibleForTesting
   void debugResetTestOverride() {
     _testOverrideActive = false;
+    _verifiedAdminUid = null;
     _migrationsTriggered = false;
     _debugResetPasswordOverride = null;
     _lastVerifyFailureMessage = null;

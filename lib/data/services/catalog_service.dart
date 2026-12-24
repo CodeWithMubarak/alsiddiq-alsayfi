@@ -178,11 +178,28 @@ class CatalogService extends ChangeNotifier {
   static const String _chunkPrefix = 'fs_media://';
   static const int _maxInlineMediaChars = 360000;
   final Map<String, String> _resolvedMediaCache = <String, String>{};
+  final Map<String, String> _globalChunkCache = <String, String>{};
+  final Map<String, String> _resolvedToToken = <String, String>{};
+  final Set<String> _missingGlobalChunks = <String>{};
+  final Map<String, Future<void>> _inFlightProductHydrations =
+      <String, Future<void>>{};
 
   String _resolveTokenSync(String productId, String raw) {
     if (!raw.startsWith(_chunkPrefix)) return raw;
     final chunkId = raw.substring(_chunkPrefix.length);
-    return _resolvedMediaCache['$productId/$chunkId'] ?? '';
+    return _resolvedMediaCache['$productId/$chunkId'] ??
+        _globalChunkCache[chunkId] ??
+        '';
+  }
+
+  /// Returns true when a `fs_media://` token has already been checked against
+  /// Firestore `media_chunks` and is genuinely absent, avoiding infinite spinners.
+  bool isMediaTokenMissing(String raw) {
+    final trimmed = raw.trim();
+    if (!trimmed.startsWith(_chunkPrefix)) return false;
+    final chunkId = trimmed.substring(_chunkPrefix.length);
+    if (_globalChunkCache.containsKey(chunkId)) return false;
+    return _missingGlobalChunks.contains(chunkId);
   }
 
   ProductModel _hydrateProductSync(ProductModel p) {
@@ -202,77 +219,119 @@ class CatalogService extends ChangeNotifier {
     );
   }
 
-  Future<void> _hydrateProductsAsync(List<ProductModel> rawList) async {
-    bool anyFetched = false;
-    for (final p in rawList) {
-      final tokens = <String>{
-        if (p.imageUrl.startsWith(_chunkPrefix))
-          p.imageUrl.substring(_chunkPrefix.length),
-        ...p.galleryImages
-            .where((g) => g.startsWith(_chunkPrefix))
-            .map((g) => g.substring(_chunkPrefix.length)),
-      };
-      final missing = tokens
-          .where((id) => !_resolvedMediaCache.containsKey('${p.id}/$id'))
-          .toList();
-      if (missing.isEmpty) continue;
+  Future<void> ensureProductMediaHydrated(String productId) async {
+    if (Firebase.apps.isEmpty) return;
+    final p = getProductById(productId);
+    if (p == null) return;
+    await _hydrateSingleProduct(p);
+  }
 
-      try {
-        final snap = await FirebaseFirestore.instance
-            .collection('products')
-            .doc(p.id)
-            .collection('media_chunks')
-            .get();
-        final Map<String, Map<String, dynamic>> docsById = {
-          for (final doc in snap.docs) doc.id: doc.data(),
-        };
-        for (final entry in docsById.entries) {
-          final map = entry.value;
-          final directData = map['data'];
-          if (directData is String &&
-              directData.isNotEmpty &&
-              map['partOf'] == null) {
-            _resolvedMediaCache['${p.id}/${entry.key}'] = directData;
-            anyFetched = true;
-            continue;
-          }
-          final rawParts = map['parts'];
-          if (rawParts is List && rawParts.isNotEmpty) {
-            final slices = <String>[];
-            bool complete = true;
-            for (final partId in rawParts.whereType<String>()) {
-              final slice = docsById[partId]?['data'];
-              if (slice is! String || slice.isEmpty) {
-                complete = false;
-                break;
-              }
-              slices.add(slice);
+  Future<void> _hydrateSingleProduct(ProductModel p) {
+    final existing = _inFlightProductHydrations[p.id];
+    if (existing != null) return existing;
+
+    final future = _hydrateSingleProductImpl(p).whenComplete(() {
+      _inFlightProductHydrations.remove(p.id);
+    });
+    _inFlightProductHydrations[p.id] = future;
+    return future;
+  }
+
+  Future<void> _hydrateSingleProductImpl(ProductModel p) async {
+    final tokens = <String>{
+      if (p.imageUrl.startsWith(_chunkPrefix))
+        p.imageUrl.substring(_chunkPrefix.length),
+      ...p.galleryImages
+          .where((g) => g.startsWith(_chunkPrefix))
+          .map((g) => g.substring(_chunkPrefix.length)),
+    };
+    final missing = tokens
+        .where(
+          (id) =>
+              !_resolvedMediaCache.containsKey('${p.id}/$id') &&
+              !_globalChunkCache.containsKey(id) &&
+              !_missingGlobalChunks.contains(id),
+        )
+        .toList();
+    if (missing.isEmpty) return;
+
+    bool fetchedAny = false;
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('products')
+          .doc(p.id)
+          .collection('media_chunks')
+          .get();
+      final Map<String, Map<String, dynamic>> docsById = {
+        for (final doc in snap.docs) doc.id: doc.data(),
+      };
+      for (final entry in docsById.entries) {
+        final map = entry.value;
+        final directData = map['data'];
+        if (directData is String &&
+            directData.isNotEmpty &&
+            map['partOf'] == null) {
+          _resolvedMediaCache['${p.id}/${entry.key}'] = directData;
+          _globalChunkCache.putIfAbsent(entry.key, () => directData);
+          _resolvedToToken[directData] = '$_chunkPrefix${entry.key}';
+          _missingGlobalChunks.remove(entry.key);
+          fetchedAny = true;
+          continue;
+        }
+        final rawParts = map['parts'];
+        if (rawParts is List && rawParts.isNotEmpty) {
+          final slices = <String>[];
+          bool complete = true;
+          for (final partId in rawParts.whereType<String>()) {
+            final slice = docsById[partId]?['data'];
+            if (slice is! String || slice.isEmpty) {
+              complete = false;
+              break;
             }
-            if (complete) {
-              final expectedLen = map['totalLength'] is int
-                  ? map['totalLength'] as int
-                  : null;
-              final reassembled = MediaChunkCodec.reassembleLossless(
-                slices,
-                expectedLength: expectedLen,
-              );
-              if (reassembled != null) {
-                _resolvedMediaCache['${p.id}/${entry.key}'] = reassembled;
-                anyFetched = true;
-              }
+            slices.add(slice);
+          }
+          if (complete) {
+            final expectedLen = map['totalLength'] is int
+                ? map['totalLength'] as int
+                : null;
+            final reassembled = MediaChunkCodec.reassembleLossless(
+              slices,
+              expectedLength: expectedLen,
+            );
+            if (reassembled != null) {
+              _resolvedMediaCache['${p.id}/${entry.key}'] = reassembled;
+              _globalChunkCache.putIfAbsent(entry.key, () => reassembled);
+              _resolvedToToken[reassembled] = '$_chunkPrefix${entry.key}';
+              _missingGlobalChunks.remove(entry.key);
+              fetchedAny = true;
             }
           }
         }
-      } catch (e) {
-        debugPrint('Firestore media_chunks read error for ${p.id}: $e');
       }
+
+      for (final id in missing) {
+        if (!_resolvedMediaCache.containsKey('${p.id}/$id') &&
+            !_globalChunkCache.containsKey(id)) {
+          _missingGlobalChunks.add(id);
+        }
+      }
+    } catch (e) {
+      debugPrint('Firestore media_chunks read error for ${p.id}: $e');
     }
 
-    if (anyFetched) {
+    if (fetchedAny) {
+      // Progressive UI update as soon as this product's images arrive
       _products = _sortProducts(_products.map(_hydrateProductSync).toList());
-      await _saveToStorage();
       notifyListeners();
     }
+  }
+
+  Future<void> _hydrateProductsAsync(List<ProductModel> rawList) async {
+    if (rawList.isEmpty) return;
+    await Future.wait(rawList.map(_hydrateSingleProduct));
+    _products = _sortProducts(_products.map(_hydrateProductSync).toList());
+    await _saveToStorage();
+    notifyListeners();
   }
 
   Future<String?> _syncProductWithMedia(
@@ -557,16 +616,34 @@ class CatalogService extends ChangeNotifier {
     }
   }
 
+  String _dehydrateValueForStorage(String value) {
+    if (value.length <= 120000) return value;
+    return _resolvedToToken[value] ?? value;
+  }
+
   Future<void> _saveToStorage() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final catJson = jsonEncode(_categories.map((c) => c.toMap()).toList());
       final subJson = jsonEncode(_subcategories.map((s) => s.toMap()).toList());
-      final prodJson = jsonEncode(_products.map((p) => p.toMap()).toList());
+      final compactProducts = _products.map((p) {
+        if (_resolvedToToken.isEmpty) return p.toMap();
+        return p
+            .copyWith(
+              imageUrl: _dehydrateValueForStorage(p.imageUrl),
+              galleryImages: p.galleryImages
+                  .map(_dehydrateValueForStorage)
+                  .toList(),
+            )
+            .toMap();
+      }).toList();
+      final prodJson = jsonEncode(compactProducts);
 
       await prefs.setString(_categoriesKey, catJson);
       await prefs.setString(_subcategoriesKey, subJson);
-      await prefs.setString(_productsKey, prodJson);
+      if (prodJson.length <= 2000000) {
+        await prefs.setString(_productsKey, prodJson);
+      }
     } catch (e) {
       debugPrint('Error saving catalog to storage: $e');
     }

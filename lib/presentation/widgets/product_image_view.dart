@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
+import '../../data/services/catalog_service.dart';
 
 /// Displays an image cleanly from asset paths, network URLs, or base64 Data URIs.
 class ProductImageView extends StatelessWidget {
@@ -10,6 +11,8 @@ class ProductImageView extends StatelessWidget {
   final double? height;
   final BoxFit fit;
   final Widget? placeholder;
+  final int? cacheWidth;
+  final int? cacheHeight;
 
   const ProductImageView({
     super.key,
@@ -18,6 +21,8 @@ class ProductImageView extends StatelessWidget {
     this.height,
     this.fit = BoxFit.contain,
     this.placeholder,
+    this.cacheWidth,
+    this.cacheHeight,
   });
 
   static final Map<String, Uint8List> _decodedCache = <String, Uint8List>{};
@@ -110,6 +115,22 @@ class ProductImageView extends StatelessWidget {
       return _fallback();
     }
 
+    if (trimmed.startsWith('fs_media://') || trimmed.startsWith('sc_media://')) {
+      if (CatalogService.instance.isMediaTokenMissing(trimmed)) {
+        return _fallback();
+      }
+      return _loadingBox(
+        const SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: AppColors.primaryGreen,
+          ),
+        ),
+      );
+    }
+
     if (trimmed.startsWith('data:image')) {
       final bytes = _decodeDataUri(trimmed);
       if (bytes == null || bytes.isEmpty) {
@@ -120,6 +141,9 @@ class ProductImageView extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
+        cacheWidth: cacheWidth,
+        cacheHeight: cacheHeight,
+        gaplessPlayback: true,
         isAntiAlias: true,
         filterQuality: FilterQuality.high,
         frameBuilder: _localFrameBuilder,
@@ -133,6 +157,9 @@ class ProductImageView extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
+        cacheWidth: cacheWidth,
+        cacheHeight: cacheHeight,
+        gaplessPlayback: true,
         isAntiAlias: true,
         filterQuality: FilterQuality.high,
         frameBuilder: _localFrameBuilder,
@@ -145,6 +172,9 @@ class ProductImageView extends StatelessWidget {
       width: width,
       height: height,
       fit: fit,
+      cacheWidth: cacheWidth,
+      cacheHeight: cacheHeight,
+      gaplessPlayback: true,
       isAntiAlias: true,
       filterQuality: FilterQuality.high,
       frameBuilder: _networkFrameBuilder,

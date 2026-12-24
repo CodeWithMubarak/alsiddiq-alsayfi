@@ -74,11 +74,15 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
     double? width,
     BoxFit fit = BoxFit.contain,
   }) {
+    final int decodeHeight = height != null
+        ? (height * 2.5).round().clamp(240, 900)
+        : 720;
     return ProductImageView(
       imageUrl: url,
       height: height,
       width: width,
       fit: fit,
+      cacheHeight: decodeHeight,
       placeholder: const Center(
         child: Icon(Icons.ac_unit_rounded, color: Colors.black26, size: 40),
       ),

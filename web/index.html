@@ -10,6 +10,11 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="الصديق الصيفي - رمز التميز في زمن التعدد - صناعة وتوريد المكيفات، المكيفات الكبيرة، البرادات، الصناديق المعدنية، والصناعات الكهربائية.">
 
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="dns-prefetch" href="https://firestore.googleapis.com">
+
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -20,13 +25,54 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
 
   <title>الصديق الصيفي | رمز التميز في زمن التعدد</title>
+  <style>
+    #app-splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: #f8fbf9;
+      color: #0b4f2d;
+      font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
+      z-index: 9999;
+      transition: opacity 0.2s ease-out;
+    }
+    .splash-spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid #d1e7da;
+      border-top-color: #15803d;
+      border-radius: 50%;
+      animation: alsadeeq-spin 0.8s linear infinite;
+    }
+    @keyframes alsadeeq-spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
   <script>
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
     });
+    window.addEventListener('flutter-first-frame', function () {
+      var splash = document.getElementById('app-splash');
+      if (splash) {
+        splash.style.opacity = '0';
+        setTimeout(function () {
+          if (splash && splash.parentNode) splash.parentNode.removeChild(splash);
+        }, 220);
+      }
+    });
   </script>
 </head>
 <body>
+  <div id="app-splash" dir="rtl" aria-label="جاري التحميل">
+    <div class="splash-spinner"></div>
+    <div style="font-weight:700;font-size:17px;">مصنع الصديق الصيفي</div>
+    <div style="font-size:13px;color:#475569;">جاري تحميل الكتالوج والصور...</div>
+  </div>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

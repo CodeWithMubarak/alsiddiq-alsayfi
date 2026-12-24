@@ -26,15 +26,15 @@
   ! Cache-Control
   Cache-Control: no-cache, no-store, must-revalidate
 
-# Product & catalog assets: 1h cache with revalidation so image updates propagate cleanly
+# Product & catalog assets: 24h edge/browser cache for fast loading while keeping URLs refreshable
 /assets/*
   ! Cache-Control
-  Cache-Control: public, max-age=3600, must-revalidate
+  Cache-Control: public, max-age=86400
 
 # Flutter CanvasKit engine artifacts
 /canvaskit/*
   ! Cache-Control
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000, immutable
 
 # App icons
 /icons/*

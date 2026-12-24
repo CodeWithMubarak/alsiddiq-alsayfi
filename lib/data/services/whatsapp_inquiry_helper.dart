@@ -48,11 +48,7 @@ class WhatsAppInquiryHelper {
     if (subTitle.isNotEmpty) {
       return subTitle;
     }
-    final rawName = product.name.trim();
-    if (product.id == 'ac_thulth_clay' && rawName == 'مكيف ثلث طين') {
-      return 'مكيف ثلث جدار طين';
-    }
-    return rawName;
+    return product.name.trim();
   }
 
   /// Resolves the inquiry subject for [imageUrl] at 0-based [imageIndex].

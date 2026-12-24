@@ -44,8 +44,8 @@ void main() {
 
     for (final product in [clay, musallah]) {
       final expectedTitle = product.id == 'ac_thulth_clay'
-          ? 'مكيف ثلث جدار طين'
-          : 'مكيف ثلث جدار مسلح';
+          ? 'مكيف ثلث جدار مسلح'
+          : 'مكيف ثلث جدار طين';
 
       for (int i = 0; i < product.galleryImages.length; i++) {
         final imageUrl = product.galleryImages[i];
@@ -148,7 +148,9 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('استفسر عبر واتساب'), findsWidgets);
+    // Main category/subcategory card template no longer displays WhatsApp inquiry button
+    expect(find.byType(CompactWhatsAppButton), findsNothing);
+    expect(find.text('استفسر عبر واتساب'), findsNothing);
 
     for (final pid in ['ac_thulth_clay', 'ac_thulth_musallah']) {
       await tester.pumpWidget(

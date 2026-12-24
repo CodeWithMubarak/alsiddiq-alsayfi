@@ -46,6 +46,7 @@ class _CategoryCardState extends State<CategoryCard> {
     return ProductImageView(
       imageUrl: url,
       fit: BoxFit.cover,
+      cacheHeight: 800,
       placeholder: _buildPlaceholder(),
     );
   }

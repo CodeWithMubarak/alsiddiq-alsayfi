@@ -101,7 +101,7 @@ class FactoryData {
     ProductModel(
       id: 'ac_thulth_clay',
       categoryId: 'air_conditioners',
-      name: 'مكيف ثلث طين',
+      name: 'مكيف ثلث جدار مسلح',
       code: 'ASD-AC-THULTH',
       shortDescription: '',
       detailedDescription: '',
@@ -126,7 +126,7 @@ class FactoryData {
     ProductModel(
       id: 'ac_thulth_musallah',
       categoryId: 'air_conditioners',
-      name: 'مكيف ثلث جدار مسلح',
+      name: 'مكيف ثلث جدار طين',
       code: 'ASD-AC-THULTH-M',
       shortDescription: '',
       detailedDescription: '',

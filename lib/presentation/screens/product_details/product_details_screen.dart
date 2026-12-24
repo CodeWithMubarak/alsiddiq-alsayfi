@@ -35,10 +35,17 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   bool _didScrollToInitialPhoto = false;
 
   @override
+  void initState() {
+    super.initState();
+    CatalogService.instance.ensureProductMediaHydrated(widget.productId);
+  }
+
+  @override
   void didUpdateWidget(covariant ProductDetailsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.productId != widget.productId ||
         oldWidget.initialPhotoNumber != widget.initialPhotoNumber) {
+      CatalogService.instance.ensureProductMediaHydrated(widget.productId);
       _didScrollToInitialPhoto = false;
       _scheduleInitialPhotoScroll();
     }

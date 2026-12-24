@@ -166,9 +166,20 @@ void main() {
     await p1.moveTo(center - const Offset(80, 0));
     await p2.moveTo(center + const Offset(80, 0));
     await tester.pump();
+
+    // Pinch back in (shrink) and verify image resets smoothly and allows swiping to next photo
+    await p1.moveTo(center - const Offset(15, 0));
+    await p2.moveTo(center + const Offset(15, 0));
+    await tester.pump();
     await p1.up();
     await p2.up();
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+
+    await tester.drag(find.byType(PageView), const Offset(-300, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('2 / 11'), findsOneWidget);
 
     // Closing dismisses cleanly back to the product gallery
     await tester.tap(find.byIcon(Icons.close_rounded));
