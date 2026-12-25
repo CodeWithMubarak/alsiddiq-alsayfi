@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../data/mock_data/factory_data.dart';
@@ -33,8 +34,17 @@ class ProductDetailsScreen extends StatefulWidget {
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   final Map<int, GlobalKey> _photoKeys = <int, GlobalKey>{};
   final Set<int> _activatedPhotoIndices = <int>{0, 1};
+  final Set<String> _precachedAssets = <String>{};
   bool _didScrollToInitialPhoto = false;
   bool _activationScheduled = false;
+
+  void _prewarmFastAsset(String rawUrl) {
+    if (!mounted) return;
+    final fast = AppAssets.fastDisplayAssetFor(rawUrl);
+    if (fast.startsWith('assets/') && _precachedAssets.add(fast)) {
+      precacheImage(AssetImage(fast), context).catchError((_) {});
+    }
+  }
 
   void _seedInitialActivatedIndices() {
     _activatedPhotoIndices.add(0);
@@ -64,6 +74,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     final images = product.galleryImages.isNotEmpty
         ? product.galleryImages
         : [product.imageUrl];
+    for (final idx in _activatedPhotoIndices) {
+      if (idx >= 0 && idx < images.length) {
+        _prewarmFastAsset(images[idx]);
+      }
+    }
     await Future.wait(
       _activatedPhotoIndices
           .where((idx) => idx >= 0 && idx < images.length)
@@ -97,8 +112,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       _activationScheduled = false;
       if (!mounted) return;
       final viewportH = MediaQuery.sizeOf(context).height;
-      for (final idx in _activatedPhotoIndices) {
+      for (final idx in _activatedPhotoIndices.toList()) {
         if (idx >= 0 && idx < images.length) {
+          _prewarmFastAsset(images[idx]);
           CatalogService.instance
               .ensureProductTokenHydrated(productId, images[idx]);
         }
@@ -109,8 +125,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         final ro = _photoKeys[i + 1]?.currentContext?.findRenderObject();
         if (ro is RenderBox && ro.hasSize) {
           final dy = ro.localToGlobal(Offset.zero).dy;
-          if (dy <= viewportH + 650 && dy + ro.size.height >= -400) {
+          if (dy <= viewportH + 1400 && dy + ro.size.height >= -500) {
             _activatedPhotoIndices.add(i);
+            _prewarmFastAsset(images[i]);
+            if (i + 1 < images.length) {
+              _prewarmFastAsset(images[i + 1]);
+            }
             added = true;
             CatalogService.instance
                 .ensureProductTokenHydrated(productId, images[i]);
@@ -321,6 +341,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                 child: _activatedPhotoIndices.contains(i)
                                     ? ProductImageView(
                                         imageUrl: images[i],
+                                        fastPlaceholderUrl:
+                                            AppAssets.fastDisplayAssetFor(
+                                          images[i],
+                                        ),
                                         width: double.infinity,
                                         fit: BoxFit.fitWidth,
                                       )

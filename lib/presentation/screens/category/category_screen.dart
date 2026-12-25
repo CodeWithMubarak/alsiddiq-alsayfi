@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../data/mock_data/factory_data.dart';
@@ -26,6 +27,19 @@ class CategoryScreen extends StatefulWidget {
 
 class _CategoryScreenState extends State<CategoryScreen> {
   String? _selectedSubcategoryId;
+  final Set<String> _precachedAssets = <String>{};
+
+  void _precacheCategoryCovers(List<ProductModel> products) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (final p in products) {
+        final fast = AppAssets.fastDisplayAssetFor(p.imageUrl);
+        if (fast.startsWith('assets/') && _precachedAssets.add(fast)) {
+          precacheImage(AssetImage(fast), context).catchError((_) {});
+        }
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -101,6 +115,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
             : allProducts
                 .where((p) => p.subcategoryId == effectiveSubId)
                 .toList();
+
+        _precacheCategoryCovers(products);
 
         return _buildContent(
           context,
@@ -529,7 +545,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
 
               // Main Image as-is (Thulth template across all products)
               ProductImageView(
-                imageUrl: product.imageUrl,
+                imageUrl: AppAssets.fastDisplayAssetFor(product.imageUrl),
                 width: double.infinity,
                 cacheWidth: 960,
                 fit: BoxFit.fitWidth,

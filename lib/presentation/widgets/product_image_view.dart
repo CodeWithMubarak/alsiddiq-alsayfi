@@ -13,6 +13,7 @@ class ProductImageView extends StatelessWidget {
   final Widget? placeholder;
   final int? cacheWidth;
   final int? cacheHeight;
+  final String? fastPlaceholderUrl;
 
   const ProductImageView({
     super.key,
@@ -23,21 +24,25 @@ class ProductImageView extends StatelessWidget {
     this.placeholder,
     this.cacheWidth,
     this.cacheHeight,
+    this.fastPlaceholderUrl,
   });
 
   static final Map<String, Uint8List> _decodedCache = <String, Uint8List>{};
 
   static Uint8List? _decodeDataUri(String uri) {
-    final cached = _decodedCache[uri];
-    if (cached != null) return cached;
+    final cached = _decodedCache.remove(uri);
+    if (cached != null) {
+      _decodedCache[uri] = cached;
+      return cached;
+    }
 
     try {
       final commaIndex = uri.indexOf(',');
       if (commaIndex == -1) return null;
       final base64Str = uri.substring(commaIndex + 1);
       final bytes = base64Decode(base64Str);
-      if (_decodedCache.length > 80) {
-        _decodedCache.clear();
+      while (_decodedCache.length >= 120) {
+        _decodedCache.remove(_decodedCache.keys.first);
       }
       _decodedCache[uri] = bytes;
       return bytes;
@@ -152,6 +157,19 @@ class ProductImageView extends StatelessWidget {
     }
 
     if (trimmed.startsWith('assets/')) {
+      final fast = fastPlaceholderUrl?.trim();
+      if (fast != null && fast.startsWith('assets/') && fast != trimmed) {
+        return _ProgressiveLocalAsset(
+          fastUrl: fast,
+          fullUrl: trimmed,
+          width: width,
+          height: height,
+          fit: fit,
+          cacheWidth: cacheWidth,
+          cacheHeight: cacheHeight,
+          loadingBuilder: _localFrameBuilder,
+        );
+      }
       return Image.asset(
         trimmed,
         width: width,
@@ -179,6 +197,111 @@ class ProductImageView extends StatelessWidget {
       filterQuality: FilterQuality.high,
       frameBuilder: _networkFrameBuilder,
       errorBuilder: (context, error, stackTrace) => _fallback(),
+    );
+  }
+}
+
+/// Renders the lightweight WebP preview first without bandwidth contention,
+/// then seamlessly mounts the untouched full-resolution original on top once
+/// the preview frame has painted.
+class _ProgressiveLocalAsset extends StatefulWidget {
+  final String fastUrl;
+  final String fullUrl;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+  final int? cacheWidth;
+  final int? cacheHeight;
+  final ImageFrameBuilder loadingBuilder;
+
+  const _ProgressiveLocalAsset({
+    required this.fastUrl,
+    required this.fullUrl,
+    required this.width,
+    required this.height,
+    required this.fit,
+    required this.cacheWidth,
+    required this.cacheHeight,
+    required this.loadingBuilder,
+  });
+
+  @override
+  State<_ProgressiveLocalAsset> createState() => _ProgressiveLocalAssetState();
+}
+
+class _ProgressiveLocalAssetState extends State<_ProgressiveLocalAsset> {
+  bool _fastReady = false;
+
+  void _markFastReady() {
+    if (_fastReady) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_fastReady) {
+        setState(() => _fastReady = true);
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _ProgressiveLocalAsset oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.fastUrl != widget.fastUrl ||
+        oldWidget.fullUrl != widget.fullUrl) {
+      _fastReady = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Image.asset(
+          widget.fastUrl,
+          width: widget.width,
+          height: widget.height,
+          fit: widget.fit,
+          gaplessPlayback: true,
+          isAntiAlias: true,
+          filterQuality: FilterQuality.high,
+          frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+            if (wasSynchronouslyLoaded || frame != null) {
+              _markFastReady();
+            }
+            return widget.loadingBuilder(
+              context,
+              child,
+              frame,
+              wasSynchronouslyLoaded,
+            );
+          },
+          errorBuilder: (context, error, stackTrace) {
+            _markFastReady();
+            return const SizedBox.shrink();
+          },
+        ),
+        if (_fastReady)
+          Positioned.fill(
+            child: Image.asset(
+              widget.fullUrl,
+              width: widget.width,
+              height: widget.height,
+              fit: widget.fit,
+              cacheWidth: widget.cacheWidth,
+              cacheHeight: widget.cacheHeight,
+              gaplessPlayback: true,
+              isAntiAlias: true,
+              filterQuality: FilterQuality.high,
+              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                if (wasSynchronouslyLoaded || frame != null) {
+                  return child;
+                }
+                return const SizedBox.shrink();
+              },
+              errorBuilder: (context, error, stackTrace) =>
+                  const SizedBox.shrink(),
+            ),
+          ),
+      ],
     );
   }
 }

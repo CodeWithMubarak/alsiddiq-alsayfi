@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../core/constants/app_assets.dart';
 import 'product_image_view.dart';
 
 /// Opens a frameless full-screen mobile-studio photo viewer with ultra-crisp
@@ -427,16 +428,30 @@ class _StudioZoomPageState extends State<_StudioZoomPage>
             child: SizedBox(
               width: childW,
               height: childH,
-              child: ProductImageView(
-                imageUrl: widget.imageUrl,
+              child: _buildProgressiveZoomImage(
+                trimmedUrl: widget.imageUrl.trim(),
                 width: childW,
                 height: childH,
-                fit: BoxFit.contain,
               ),
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildProgressiveZoomImage({
+    required String trimmedUrl,
+    required double width,
+    required double height,
+  }) {
+    final fastUrl = AppAssets.fastDisplayAssetFor(trimmedUrl);
+    return ProductImageView(
+      imageUrl: trimmedUrl,
+      fastPlaceholderUrl: (fastUrl != trimmedUrl) ? fastUrl : null,
+      width: width,
+      height: height,
+      fit: BoxFit.contain,
     );
   }
 }

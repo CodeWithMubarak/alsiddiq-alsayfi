@@ -34,6 +34,15 @@
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
 
+# Immutable 30d cache for generated WebP thumbs and bundled Cairo fonts
+/assets/thumbs/*
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000, immutable
+
+/assets/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000, immutable
+
 # Product & catalog assets: 7d browser cache for heavy assets without re-downloading
 /assets/*
   ! Cache-Control

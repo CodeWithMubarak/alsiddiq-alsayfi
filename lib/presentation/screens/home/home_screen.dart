@@ -164,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Semantics(
               label: alt,
               child: ProductImageView(
-                imageUrl: url,
+                imageUrl: AppAssets.fastDisplayAssetFor(url),
                 width: double.infinity,
                 fit: BoxFit.contain,
               ),

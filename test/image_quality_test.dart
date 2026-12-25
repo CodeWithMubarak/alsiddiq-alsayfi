@@ -193,5 +193,12 @@ void main() {
     // Product gallery high-res photos are never replaced by preview thumbnails
     const fullProductImg = 'assets/images/ac_thulth_01.jpg';
     expect(AppAssets.previewAssetFor(fullProductImg), fullProductImg);
+
+    // Fast progressive WebP display layer exists for gallery & product views
+    final fastDisplay = AppAssets.fastDisplayAssetFor(fullProductImg);
+    expect(fastDisplay, 'assets/thumbs/ac_thulth_01.webp');
+    expect(File(fastDisplay).existsSync(), isTrue);
+    expect(File(fastDisplay).lengthSync(), lessThan(200 * 1024));
+    expect(File(fullProductImg).existsSync(), isTrue);
   });
 }
