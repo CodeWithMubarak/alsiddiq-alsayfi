@@ -65,7 +65,6 @@ class CustomFooter extends StatelessWidget {
                                             ? heroLogo.url
                                             : AppAssets.logo,
                                       ),
-                                      cacheHeight: 160,
                                       fit: BoxFit.contain,
                                     ),
                                   ),

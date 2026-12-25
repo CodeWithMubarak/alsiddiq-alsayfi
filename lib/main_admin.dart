@@ -1,11 +1,13 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
 import 'data/services/admin_auth_service.dart';
 import 'data/services/catalog_service.dart';
+import 'data/services/firestore_persistence_helper.dart';
 import 'data/services/site_content_service.dart';
 import 'firebase_options.dart';
 import 'presentation/screens/admin/admin_dashboard_screen.dart';
@@ -13,10 +15,12 @@ import 'presentation/screens/admin/admin_login_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    configureFirestorePersistenceSafely();
   } catch (e) {
     debugPrint('Firebase initialization notice: $e');
   }

@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'admin_session_bridge.dart';
 import 'catalog_service.dart';
 import 'site_content_service.dart';
 
@@ -27,7 +28,16 @@ class AdminAuthService extends ChangeNotifier {
   static final AdminAuthService _instance = AdminAuthService._internal();
   static AdminAuthService get instance => _instance;
 
-  AdminAuthService._internal();
+  AdminAuthService._internal() {
+    _registerBridge();
+  }
+
+  void _registerBridge() {
+    AdminSessionBridge.register(
+      isAuthorized: () => isAuthorized,
+      actor: () => adminEmail ?? _user?.uid,
+    );
+  }
 
   AdminAuthStatus _status = AdminAuthStatus.loading;
   User? _user;
@@ -471,6 +481,7 @@ class AdminAuthService extends ChangeNotifier {
     required AdminAuthStatus status,
     String? errorMessage,
   }) {
+    _registerBridge();
     _testOverrideActive = true;
     _status = status;
     _errorMessage = errorMessage;

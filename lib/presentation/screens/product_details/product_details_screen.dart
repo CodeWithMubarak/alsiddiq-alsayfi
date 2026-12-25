@@ -52,7 +52,26 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   void initState() {
     super.initState();
     _seedInitialActivatedIndices();
-    CatalogService.instance.ensureProductsLoaded();
+    _loadScopedProductAndVisiblePhotos();
+  }
+
+  Future<void> _loadScopedProductAndVisiblePhotos() async {
+    await CatalogService.instance.ensureSingleProductLoaded(widget.productId);
+    if (!mounted) return;
+    final product = CatalogService.instance.getProductById(widget.productId) ??
+        FactoryData.getProductById(widget.productId);
+    if (product == null) return;
+    final images = product.galleryImages.isNotEmpty
+        ? product.galleryImages
+        : [product.imageUrl];
+    await Future.wait(
+      _activatedPhotoIndices
+          .where((idx) => idx >= 0 && idx < images.length)
+          .map(
+            (idx) => CatalogService.instance
+                .ensureProductTokenHydrated(product.id, images[idx]),
+          ),
+    );
   }
 
   @override
@@ -65,7 +84,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         ..add(0)
         ..add(1);
       _seedInitialActivatedIndices();
-      CatalogService.instance.ensureProductsLoaded();
+      _loadScopedProductAndVisiblePhotos();
       _didScrollToInitialPhoto = false;
       _scheduleInitialPhotoScroll();
     }
@@ -78,6 +97,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       _activationScheduled = false;
       if (!mounted) return;
       final viewportH = MediaQuery.sizeOf(context).height;
+      for (final idx in _activatedPhotoIndices) {
+        if (idx >= 0 && idx < images.length) {
+          CatalogService.instance
+              .ensureProductTokenHydrated(productId, images[idx]);
+        }
+      }
       bool added = false;
       for (int i = 0; i < images.length; i++) {
         if (_activatedPhotoIndices.contains(i)) continue;

@@ -8,7 +8,8 @@ import '../models/category_model.dart';
 import '../models/product_model.dart';
 import '../models/site_content_model.dart';
 import '../models/subcategory_model.dart';
-import 'admin_auth_service.dart';
+import 'admin_session_bridge.dart';
+import 'firestore_persistence_helper.dart';
 import 'image_upload_codec.dart';
 import 'site_content_service.dart';
 
@@ -185,6 +186,8 @@ class CatalogService extends ChangeNotifier {
 
   bool _cloudReady = false;
   bool _productsStreamStarted = false;
+  final Set<String> _categoryProductStreams = <String>{};
+  final Set<String> _productDocStreams = <String>{};
   String? _requestedCategoryHydration;
   final Set<String> _requestedProductHydrations = <String>{};
   static const String _chunkPrefix = 'fs_media://';
@@ -233,9 +236,96 @@ class CatalogService extends ChangeNotifier {
     );
   }
 
-  /// Attaches the Firestore `products` stream lazily only when a screen needs
-  /// product records (Category, Product Details, or Admin), avoiding heavy
-  /// startup downloads on the Home Page.
+  void _mergeScopedProducts(
+    List<ProductModel> incoming, {
+    String? categoryId,
+    String? productId,
+  }) {
+    final Map<String, ProductModel> byId = {
+      for (final p in _products) p.id: p,
+    };
+    if (categoryId != null) {
+      final incomingIds = incoming.map((p) => p.id).toSet();
+      byId.removeWhere(
+        (id, existing) =>
+            existing.categoryId == categoryId && !incomingIds.contains(id),
+      );
+    }
+    for (final raw in incoming) {
+      byId[raw.id] = _hydrateProductSync(raw);
+    }
+    _products = _sortProducts(byId.values.toList());
+    _saveToStorage();
+    notifyListeners();
+    if (categoryId != null && _requestedCategoryHydration == categoryId) {
+      ensureCategoryCoversHydrated(categoryId);
+    }
+    if (productId != null && _requestedProductHydrations.contains(productId)) {
+      _hydrateProductIfPresent(productId);
+    }
+  }
+
+  /// Attaches a scoped Firestore listener for one category's products so
+  /// browsing a category never downloads unrelated categories' documents.
+  Future<void> ensureCategoryProductsLoaded(String categoryId) async {
+    if (Firebase.apps.isEmpty ||
+        _productsStreamStarted ||
+        _categoryProductStreams.contains(categoryId)) {
+      return;
+    }
+    _categoryProductStreams.add(categoryId);
+    try {
+      FirebaseFirestore.instance
+          .collection('products')
+          .where('categoryId', isEqualTo: categoryId)
+          .snapshots()
+          .listen((snapshot) {
+        if (snapshot.docs.isNotEmpty || _cloudReady) {
+          final rawList = snapshot.docs
+              .map((doc) => ProductModel.fromMap(doc.data()))
+              .toList();
+          _mergeScopedProducts(rawList, categoryId: categoryId);
+        }
+      }, onError: (e) {
+        debugPrint('Firestore category($categoryId) stream error: $e');
+      });
+    } catch (e) {
+      debugPrint('Firestore category($categoryId) lazy init error: $e');
+    }
+  }
+
+  /// Attaches a single-document Firestore listener for one product so direct
+  /// product links and details views never download the full catalog.
+  Future<void> ensureSingleProductLoaded(String productId) async {
+    if (Firebase.apps.isEmpty ||
+        _productsStreamStarted ||
+        _productDocStreams.contains(productId)) {
+      return;
+    }
+    _productDocStreams.add(productId);
+    try {
+      FirebaseFirestore.instance
+          .collection('products')
+          .doc(productId)
+          .snapshots()
+          .listen((doc) {
+        final data = doc.data();
+        if (doc.exists && data != null) {
+          _mergeScopedProducts(
+            [ProductModel.fromMap(data)],
+            productId: productId,
+          );
+        }
+      }, onError: (e) {
+        debugPrint('Firestore product($productId) stream error: $e');
+      });
+    } catch (e) {
+      debugPrint('Firestore product($productId) lazy init error: $e');
+    }
+  }
+
+  /// Attaches the full Firestore `products` stream when all products are needed
+  /// (for example in the Admin Dashboard).
   Future<void> ensureProductsLoaded() async {
     if (Firebase.apps.isEmpty || _productsStreamStarted) return;
     _productsStreamStarted = true;
@@ -266,10 +356,16 @@ class CatalogService extends ChangeNotifier {
     }
   }
 
+  Future<void> _hydrateProductIfPresent(String productId) async {
+    final p = getProductById(productId);
+    if (p == null) return;
+    await _hydrateSingleProduct(p);
+  }
+
   Future<void> ensureCategoryCoversHydrated(String categoryId) async {
     _requestedCategoryHydration = categoryId;
     if (Firebase.apps.isEmpty) return;
-    await ensureProductsLoaded();
+    await ensureCategoryProductsLoaded(categoryId);
     final matching = getProductsByCategory(categoryId);
     if (matching.isEmpty) return;
     await Future.wait(
@@ -288,10 +384,8 @@ class CatalogService extends ChangeNotifier {
   Future<void> ensureProductMediaHydrated(String productId) async {
     _requestedProductHydrations.add(productId);
     if (Firebase.apps.isEmpty) return;
-    await ensureProductsLoaded();
-    final p = getProductById(productId);
-    if (p == null) return;
-    await _hydrateSingleProduct(p);
+    await ensureSingleProductLoaded(productId);
+    await _hydrateProductIfPresent(productId);
   }
 
   Future<void> ensureProductTokenHydrated(
@@ -324,7 +418,7 @@ class CatalogService extends ChangeNotifier {
           .collection('products')
           .doc(productId)
           .collection('media_chunks');
-      final docSnap = await col.doc(chunkId).get();
+      final docSnap = await getDocCacheFirst(col.doc(chunkId));
       final map = docSnap.data();
       if (map == null) {
         _missingGlobalChunks.add(chunkId);
@@ -346,7 +440,9 @@ class CatalogService extends ChangeNotifier {
       final rawParts = map['parts'];
       if (rawParts is List && rawParts.isNotEmpty) {
         final partIds = rawParts.whereType<String>().toList();
-        final partSnaps = await Future.wait(partIds.map((id) => col.doc(id).get()));
+        final partSnaps = await Future.wait(
+          partIds.map((id) => getDocCacheFirst(col.doc(id))),
+        );
         final slices = <String>[];
         bool complete = true;
         for (final pSnap in partSnaps) {
@@ -415,14 +511,28 @@ class CatalogService extends ChangeNotifier {
 
     bool fetchedAny = false;
     try {
-      final snap = await FirebaseFirestore.instance
+      final col = FirebaseFirestore.instance
           .collection('products')
           .doc(p.id)
-          .collection('media_chunks')
-          .get();
+          .collection('media_chunks');
+      QuerySnapshot<Map<String, dynamic>>? snap;
+      try {
+        final cached = await col.get(const GetOptions(source: Source.cache));
+        if (cached.docs.isNotEmpty) {
+          snap = cached;
+        }
+      } catch (_) {}
+      snap ??= await col.get();
       final Map<String, Map<String, dynamic>> docsById = {
         for (final doc in snap.docs) doc.id: doc.data(),
       };
+      // If local cache missed any requested chunk token, fetch from server.
+      if (missing.any((id) => !docsById.containsKey(id))) {
+        final serverSnap = await col.get();
+        for (final doc in serverSnap.docs) {
+          docsById[doc.id] = doc.data();
+        }
+      }
       for (final entry in docsById.entries) {
         final map = entry.value;
         final directData = map['data'];
@@ -630,7 +740,7 @@ class CatalogService extends ChangeNotifier {
   /// Runs one-time Firestore seeding or schema migrations strictly after
   /// an authorized admin signs in, so public visitors remain read-only.
   Future<void> runAdminMigrations() async {
-    if (Firebase.apps.isEmpty || !AdminAuthService.instance.isAuthorized) {
+    if (Firebase.apps.isEmpty || !AdminSessionBridge.isAuthorized) {
       return;
     }
     _cloudReady = await _seedFirestoreIfEmpty();
@@ -807,7 +917,7 @@ class CatalogService extends ChangeNotifier {
   }
 
   String? _requireAdminWriteAccess() {
-    if (Firebase.apps.isNotEmpty && !AdminAuthService.instance.isAuthorized) {
+    if (Firebase.apps.isNotEmpty && !AdminSessionBridge.isAuthorized) {
       return 'غير مصرح: يجب تسجيل الدخول بحساب مدير معتمد لإجراء التعديلات.';
     }
     return null;

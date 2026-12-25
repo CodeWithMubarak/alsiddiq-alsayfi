@@ -7,7 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_strings.dart';
 import '../models/site_content_model.dart';
-import 'admin_auth_service.dart';
+import 'admin_session_bridge.dart';
+import 'firestore_persistence_helper.dart';
 import 'image_upload_codec.dart';
 
 class SiteContentService extends ChangeNotifier {
@@ -810,7 +811,7 @@ class SiteContentService extends ChangeNotifier {
     if (Firebase.apps.isEmpty) return null;
 
     final col = FirebaseFirestore.instance.collection('site_content_media');
-    final snap = await col.doc(chunkId).get();
+    final snap = await getDocCacheFirst(col.doc(chunkId));
     final map = snap.data();
     if (map == null) return null;
 
@@ -823,7 +824,9 @@ class SiteContentService extends ChangeNotifier {
     final rawParts = map['parts'];
     if (rawParts is List && rawParts.isNotEmpty) {
       final partIds = rawParts.whereType<String>().toList();
-      final snaps = await Future.wait(partIds.map((id) => col.doc(id).get()));
+      final snaps = await Future.wait(
+        partIds.map((id) => getDocCacheFirst(col.doc(id))),
+      );
       final slices = <String>[];
       for (final pSnap in snaps) {
         final slice = pSnap.data()?['data'];
@@ -865,7 +868,7 @@ class SiteContentService extends ChangeNotifier {
 
   /// Subscribes to admin-only revision history after admin authentication succeeds.
   void attachAdminRevisionsListener() {
-    if (Firebase.apps.isEmpty || !AdminAuthService.instance.isAuthorized) {
+    if (Firebase.apps.isEmpty || !AdminSessionBridge.isAuthorized) {
       return;
     }
     _revisionsSub?.cancel();
@@ -921,7 +924,7 @@ class SiteContentService extends ChangeNotifier {
       mediaSlots.where((m) => m.pageId == pageId).toList();
 
   String? _requireAdmin() {
-    if (Firebase.apps.isNotEmpty && !AdminAuthService.instance.isAuthorized) {
+    if (Firebase.apps.isNotEmpty && !AdminSessionBridge.isAuthorized) {
       return 'غير مصرح: يجب تسجيل الدخول بحساب مدير معتمد لتعديل محتوى الموقع.';
     }
     return null;
@@ -936,9 +939,7 @@ class SiteContentService extends ChangeNotifier {
     required String afterValue,
   }) {
     final nowIso = DateTime.now().toUtc().toIso8601String();
-    final actor = AdminAuthService.instance.adminEmail ??
-        AdminAuthService.instance.user?.uid ??
-        'admin';
+    final actor = AdminSessionBridge.currentActor ?? 'admin';
     return ContentRevisionModel(
       id: 'rev_${DateTime.now().microsecondsSinceEpoch}_$targetKey',
       targetType: targetType,
@@ -972,9 +973,7 @@ class SiteContentService extends ChangeNotifier {
     final Map<String, String> nextTexts = Map<String, String>.from(_texts);
     final List<ContentRevisionModel> createdRevisions = [];
     final nowIso = DateTime.now().toUtc().toIso8601String();
-    final actor = AdminAuthService.instance.adminEmail ??
-        AdminAuthService.instance.user?.uid ??
-        'admin';
+    final actor = AdminSessionBridge.currentActor ?? 'admin';
 
     for (final entry in updates.entries) {
       final before =
@@ -1047,9 +1046,7 @@ class SiteContentService extends ChangeNotifier {
     final cleanUrl = url.trim();
     final cleanAlt = alt.trim();
     final nowIso = DateTime.now().toUtc().toIso8601String();
-    final actor = AdminAuthService.instance.adminEmail ??
-        AdminAuthService.instance.user?.uid ??
-        'admin';
+    final actor = AdminSessionBridge.currentActor ?? 'admin';
 
     final beforeJson = jsonEncode(oldVal.toMap());
     final nextVal = SiteMediaValue(url: cleanUrl, alt: cleanAlt);

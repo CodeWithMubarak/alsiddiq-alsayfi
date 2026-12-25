@@ -22,6 +22,14 @@
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
 
+/main.dart.wasm
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/main.dart.mjs
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
 /version.json
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate

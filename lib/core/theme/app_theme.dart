@@ -4,11 +4,15 @@ import '../constants/app_colors.dart';
 
 class AppTheme {
   static ThemeData get lightTheme {
-    final baseTextTheme = GoogleFonts.cairoTextTheme();
+    GoogleFonts.config.allowRuntimeFetching = false;
+    final baseTextTheme = ThemeData.light().textTheme.apply(
+      fontFamily: 'Cairo',
+    );
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: 'Cairo',
       primaryColor: AppColors.primaryGreen,
       scaffoldBackgroundColor: AppColors.backgroundWhite,
       canvasColor: AppColors.backgroundWhite,
@@ -73,7 +77,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
-          textStyle: GoogleFonts.cairo(
+          textStyle: const TextStyle(
+            fontFamily: 'Cairo',
             fontWeight: FontWeight.bold,
             fontSize: 15,
           ),
@@ -87,7 +92,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
-          textStyle: GoogleFonts.cairo(
+          textStyle: const TextStyle(
+            fontFamily: 'Cairo',
             fontWeight: FontWeight.bold,
             fontSize: 15,
           ),
