@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:alsiddiq_factory/core/constants/app_assets.dart';
 import 'package:alsiddiq_factory/data/services/image_upload_codec.dart';
 import 'package:alsiddiq_factory/presentation/widgets/category_card.dart';
 import 'package:alsiddiq_factory/data/models/category_model.dart';
@@ -180,5 +181,17 @@ void main() {
       final p = ctImg.getPixel(pt.$1, pt.$2);
       expect(p.a.toInt(), 0);
     }
+  });
+
+  test('Lightweight WebP preview thumbnails exist while full-res product photos stay untouched', () {
+    final thumbPath =
+        AppAssets.previewAssetFor('assets/images/ac_exact_clean_v4.png');
+    expect(thumbPath, 'assets/thumbs/ac_exact_clean_v4.webp');
+    expect(File(thumbPath).existsSync(), isTrue);
+    expect(File(thumbPath).lengthSync(), lessThan(150 * 1024));
+
+    // Product gallery high-res photos are never replaced by preview thumbnails
+    const fullProductImg = 'assets/images/ac_thulth_01.jpg';
+    expect(AppAssets.previewAssetFor(fullProductImg), fullProductImg);
   });
 }

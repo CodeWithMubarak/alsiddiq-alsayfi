@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/category_model.dart';
 import '../../data/services/site_content_service.dart';
@@ -78,7 +79,7 @@ class _GlassCategoryCardState extends State<GlassCategoryCard>
         ? (height * 2.5).round().clamp(240, 900)
         : 720;
     return ProductImageView(
-      imageUrl: url,
+      imageUrl: AppAssets.previewAssetFor(url),
       height: height,
       width: width,
       fit: fit,

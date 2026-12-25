@@ -8,6 +8,7 @@ import 'package:alsiddiq_factory/data/services/whatsapp_inquiry_helper.dart';
 import 'package:alsiddiq_factory/presentation/screens/category/category_screen.dart';
 import 'package:alsiddiq_factory/presentation/screens/product_details/product_details_screen.dart';
 import 'package:alsiddiq_factory/presentation/widgets/compact_whatsapp_button.dart';
+import 'package:alsiddiq_factory/presentation/widgets/product_image_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -167,5 +168,35 @@ void main() {
       expect(find.text('استفسر عبر واتساب'), findsNWidgets(11));
       expect(find.byType(CompactWhatsAppButton), findsNWidgets(13));
     }
+  });
+
+  testWidgets('ProductDetailsScreen activates ?photo=7 at full original resolution without WebP thumbnails',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProductDetailsScreen(
+            productId: 'ac_thulth_clay',
+            initialPhotoNumber: 7,
+            onNavigate: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final renderedViews =
+        tester.widgetList<ProductImageView>(find.byType(ProductImageView)).toList();
+    expect(renderedViews.any((v) => v.imageUrl.contains('ac_thulth_07.jpg')), isTrue);
+    for (final v in renderedViews) {
+      expect(v.imageUrl.contains('assets/thumbs/'), isFalse);
+      expect(v.cacheWidth, isNull);
+      expect(v.cacheHeight, isNull);
+    }
+    expect(CatalogService.instance.visibleCategories.length, 6);
   });
 }

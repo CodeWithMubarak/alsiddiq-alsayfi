@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
 import '../../data/models/category_model.dart';
@@ -44,7 +45,7 @@ class _CategoryCardState extends State<CategoryCard> {
 
   Widget _buildImage(String url) {
     return ProductImageView(
-      imageUrl: url,
+      imageUrl: AppAssets.previewAssetFor(url),
       fit: BoxFit.cover,
       cacheHeight: 800,
       placeholder: _buildPlaceholder(),

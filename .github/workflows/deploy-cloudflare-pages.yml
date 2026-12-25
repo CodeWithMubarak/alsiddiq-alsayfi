@@ -74,7 +74,7 @@ jobs:
         if: steps.targets.outputs.storefront == 'true'
         run: |
           rm -rf .dart_tool/flutter_build build/web
-          flutter build web -t lib/main.dart --output build/web --release --no-tree-shake-icons
+          flutter build web -t lib/main.dart --output build/web --release
           test -f build/web/index.html
           test -f build/web/_redirects
           test -f build/web/_headers
@@ -84,7 +84,7 @@ jobs:
         if: steps.targets.outputs.admin == 'true'
         run: |
           rm -rf .dart_tool/flutter_build build/admin
-          flutter build web -t lib/main_admin.dart --output build/admin --release --no-tree-shake-icons
+          flutter build web -t lib/main_admin.dart --output build/admin --release
           test -f build/admin/index.html
           test -f build/admin/_redirects
           test -f build/admin/_headers

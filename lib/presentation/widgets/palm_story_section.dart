@@ -169,7 +169,7 @@ class _PalmStorySectionState extends State<PalmStorySection> {
                   Semantics(
                     label: storyMedia.alt,
                     child: ProductImageView(
-                      imageUrl: storyUrl,
+                      imageUrl: AppAssets.previewAssetFor(storyUrl),
                       height: isDesktop ? 360 : 230,
                       width: double.infinity,
                       fit: BoxFit.contain,

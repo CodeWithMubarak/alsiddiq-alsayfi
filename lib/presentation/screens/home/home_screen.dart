@@ -190,8 +190,9 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Semantics(
             label: heroLogo.alt,
             child: InteractiveHeroLogo(
-              logoPath:
-                  heroLogo.url.isNotEmpty ? heroLogo.url : AppAssets.logo,
+              logoPath: AppAssets.previewAssetFor(
+                heroLogo.url.isNotEmpty ? heroLogo.url : AppAssets.logo,
+              ),
               isDesktop: isDesktop,
             ),
           ),
@@ -411,6 +412,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListView.builder(
                   controller: _categoryScrollController,
                   scrollDirection: Axis.horizontal,
+                  cacheExtent: 120,
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.symmetric(vertical: 14.0),
                   itemCount: categories.length,

@@ -40,6 +40,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
     _catalog.addListener(_onCatalogChanged);
+    _catalog.ensureAllProductsHydrated();
   }
 
   @override

@@ -28,10 +28,17 @@ class _CategoryScreenState extends State<CategoryScreen> {
   String? _selectedSubcategoryId;
 
   @override
+  void initState() {
+    super.initState();
+    CatalogService.instance.ensureCategoryCoversHydrated(widget.categoryId);
+  }
+
+  @override
   void didUpdateWidget(covariant CategoryScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.categoryId != widget.categoryId) {
       _selectedSubcategoryId = null;
+      CatalogService.instance.ensureCategoryCoversHydrated(widget.categoryId);
     }
   }
 
@@ -524,6 +531,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
               ProductImageView(
                 imageUrl: product.imageUrl,
                 width: double.infinity,
+                cacheWidth: 960,
                 fit: BoxFit.fitWidth,
                 placeholder: Container(
                   height: 240,

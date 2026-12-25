@@ -55,8 +55,9 @@ class CustomNavbar extends StatelessWidget implements PreferredSizeWidget {
                       height: 52,
                       width: 52,
                       child: Image.asset(
-                        AppAssets.logo,
+                        AppAssets.previewAssetFor(AppAssets.logo),
                         fit: BoxFit.contain,
+                        cacheHeight: 160,
                         isAntiAlias: true,
                         filterQuality: FilterQuality.high,
                         errorBuilder: (context, error, stackTrace) =>

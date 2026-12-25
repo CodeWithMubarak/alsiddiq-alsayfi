@@ -114,9 +114,12 @@ class _MainShellState extends State<MainShell> {
                         height: 56,
                         width: 56,
                         child: ProductImageView(
-                          imageUrl: heroLogo.url.isNotEmpty
-                              ? heroLogo.url
-                              : AppAssets.logo,
+                          imageUrl: AppAssets.previewAssetFor(
+                            heroLogo.url.isNotEmpty
+                                ? heroLogo.url
+                                : AppAssets.logo,
+                          ),
+                          cacheHeight: 160,
                           fit: BoxFit.contain,
                         ),
                       ),

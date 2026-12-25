@@ -32,12 +32,27 @@ class ProductDetailsScreen extends StatefulWidget {
 
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   final Map<int, GlobalKey> _photoKeys = <int, GlobalKey>{};
+  final Set<int> _activatedPhotoIndices = <int>{0, 1};
   bool _didScrollToInitialPhoto = false;
+  bool _activationScheduled = false;
+
+  void _seedInitialActivatedIndices() {
+    _activatedPhotoIndices.add(0);
+    _activatedPhotoIndices.add(1);
+    final target = widget.initialPhotoNumber;
+    if (target != null && target >= 1) {
+      final idx = target - 1;
+      if (idx - 1 >= 0) _activatedPhotoIndices.add(idx - 1);
+      _activatedPhotoIndices.add(idx);
+      _activatedPhotoIndices.add(idx + 1);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    CatalogService.instance.ensureProductMediaHydrated(widget.productId);
+    _seedInitialActivatedIndices();
+    CatalogService.instance.ensureProductsLoaded();
   }
 
   @override
@@ -45,10 +60,42 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.productId != widget.productId ||
         oldWidget.initialPhotoNumber != widget.initialPhotoNumber) {
-      CatalogService.instance.ensureProductMediaHydrated(widget.productId);
+      _activatedPhotoIndices
+        ..clear()
+        ..add(0)
+        ..add(1);
+      _seedInitialActivatedIndices();
+      CatalogService.instance.ensureProductsLoaded();
       _didScrollToInitialPhoto = false;
       _scheduleInitialPhotoScroll();
     }
+  }
+
+  void _scheduleViewportActivation(String productId, List<String> images) {
+    if (_activationScheduled) return;
+    _activationScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _activationScheduled = false;
+      if (!mounted) return;
+      final viewportH = MediaQuery.sizeOf(context).height;
+      bool added = false;
+      for (int i = 0; i < images.length; i++) {
+        if (_activatedPhotoIndices.contains(i)) continue;
+        final ro = _photoKeys[i + 1]?.currentContext?.findRenderObject();
+        if (ro is RenderBox && ro.hasSize) {
+          final dy = ro.localToGlobal(Offset.zero).dy;
+          if (dy <= viewportH + 650 && dy + ro.size.height >= -400) {
+            _activatedPhotoIndices.add(i);
+            added = true;
+            CatalogService.instance
+                .ensureProductTokenHydrated(productId, images[i]);
+          }
+        }
+      }
+      if (added && mounted) {
+        setState(() {});
+      }
+    });
   }
 
   void _scheduleInitialPhotoScroll() {
@@ -176,11 +223,26 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     bool isDesktop,
   ) {
     final images = _collectProductImages(product);
+    for (final i in _activatedPhotoIndices) {
+      if (i >= 0 && i < images.length) {
+        CatalogService.instance.ensureProductTokenHydrated(
+          product.id,
+          images[i],
+        );
+      }
+    }
+    _scheduleViewportActivation(product.id, images);
+
     final whatsappMsg = Uri.encodeComponent(
       'السلام عليكم ورحمة الله وبركاته، أود الاستفسار وطلب ${product.name} من الصديق الصيفي.',
     );
 
-    return SingleChildScrollView(
+    return NotificationListener<ScrollNotification>(
+      onNotification: (_) {
+        _scheduleViewportActivation(product.id, images);
+        return false;
+      },
+      child: SingleChildScrollView(
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: isDesktop ? 64.0 : 16.0,
@@ -222,16 +284,33 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                             children: [
                               GestureDetector(
                                 behavior: HitTestBehavior.opaque,
-                                onTap: () => openStudioImageViewer(
-                                  context,
-                                  images: images,
-                                  initialIndex: i,
-                                ),
-                                child: ProductImageView(
-                                  imageUrl: images[i],
-                                  width: double.infinity,
-                                  fit: BoxFit.fitWidth,
-                                ),
+                                onTap: () {
+                                  CatalogService.instance
+                                      .ensureProductMediaHydrated(product.id);
+                                  openStudioImageViewer(
+                                    context,
+                                    images: images,
+                                    initialIndex: i,
+                                  );
+                                },
+                                child: _activatedPhotoIndices.contains(i)
+                                    ? ProductImageView(
+                                        imageUrl: images[i],
+                                        width: double.infinity,
+                                        fit: BoxFit.fitWidth,
+                                      )
+                                    : Container(
+                                        height: isDesktop ? 520 : 340,
+                                        width: double.infinity,
+                                        color: const Color(0xFFF6FAF7),
+                                        alignment: Alignment.center,
+                                        child: Icon(
+                                          Icons.image_outlined,
+                                          size: 32,
+                                          color: AppColors.primaryGreen
+                                              .withAlpha(110),
+                                        ),
+                                      ),
                               ),
                               const SizedBox(height: 10),
                               Center(
@@ -659,6 +738,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 

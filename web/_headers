@@ -1,35 +1,35 @@
-# Security headers and safe no-cache defaults for SPA entrypoints
+# Security headers and ETag-validated browser cache for fast repeat opens
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
-  Cache-Control: no-cache, no-store, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
 
-# Explicitly prevent stale Flutter bootstrap / bundle caching across updates
+# Explicitly validate SPA entrypoints via ETag (0 KB 304 when unchanged, instant updates when deployed)
 /index.html
   ! Cache-Control
-  Cache-Control: no-cache, no-store, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
 
 /flutter_bootstrap.js
   ! Cache-Control
-  Cache-Control: no-cache, no-store, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
 
 /flutter.js
   ! Cache-Control
-  Cache-Control: no-cache, no-store, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
 
 /main.dart.js
   ! Cache-Control
-  Cache-Control: no-cache, no-store, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
 
 /version.json
   ! Cache-Control
-  Cache-Control: no-cache, no-store, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
 
-# Product & catalog assets: 24h edge/browser cache for fast loading while keeping URLs refreshable
+# Product & catalog assets: 7d browser cache for heavy assets without re-downloading
 /assets/*
   ! Cache-Control
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=604800
 
 # Flutter CanvasKit engine artifacts
 /canvaskit/*
@@ -39,4 +39,4 @@
 # App icons
 /icons/*
   ! Cache-Control
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=604800

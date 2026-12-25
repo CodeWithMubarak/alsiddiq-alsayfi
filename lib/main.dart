@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -8,8 +9,17 @@ import 'data/services/catalog_service.dart';
 import 'data/services/site_content_service.dart';
 import 'presentation/routes/app_router.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  CatalogService.instance.seedDefaultsSync();
+  SiteContentService.instance.seedDefaultsSync();
+  runApp(const AlsiddiqFactoryApp());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(_bootstrapCloudAsync());
+  });
+}
+
+Future<void> _bootstrapCloudAsync() async {
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -21,7 +31,6 @@ void main() async {
     CatalogService.instance.init(),
     SiteContentService.instance.init(),
   ]);
-  runApp(const AlsiddiqFactoryApp());
 }
 
 class AlsiddiqFactoryApp extends StatelessWidget {

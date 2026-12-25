@@ -77,6 +77,15 @@ class CatalogService extends ChangeNotifier {
     return _products.where((p) => p.subcategoryId == subcategoryId).toList();
   }
 
+  void seedDefaultsSync() {
+    if (_categories.isEmpty) {
+      _categories = _sortCategories(List.from(FactoryData.categories));
+    }
+    if (_products.isEmpty) {
+      _products = List.from(FactoryData.products);
+    }
+  }
+
   Future<void> init() async {
     if (_isInitialized) return;
 
@@ -175,6 +184,9 @@ class CatalogService extends ChangeNotifier {
   }
 
   bool _cloudReady = false;
+  bool _productsStreamStarted = false;
+  String? _requestedCategoryHydration;
+  final Set<String> _requestedProductHydrations = <String>{};
   static const String _chunkPrefix = 'fs_media://';
   static const int _maxInlineMediaChars = 360000;
   final Map<String, String> _resolvedMediaCache = <String, String>{};
@@ -182,6 +194,8 @@ class CatalogService extends ChangeNotifier {
   final Map<String, String> _resolvedToToken = <String, String>{};
   final Set<String> _missingGlobalChunks = <String>{};
   final Map<String, Future<void>> _inFlightProductHydrations =
+      <String, Future<void>>{};
+  final Map<String, Future<void>> _inFlightTokenHydrations =
       <String, Future<void>>{};
 
   String _resolveTokenSync(String productId, String raw) {
@@ -219,11 +233,155 @@ class CatalogService extends ChangeNotifier {
     );
   }
 
-  Future<void> ensureProductMediaHydrated(String productId) async {
+  /// Attaches the Firestore `products` stream lazily only when a screen needs
+  /// product records (Category, Product Details, or Admin), avoiding heavy
+  /// startup downloads on the Home Page.
+  Future<void> ensureProductsLoaded() async {
+    if (Firebase.apps.isEmpty || _productsStreamStarted) return;
+    _productsStreamStarted = true;
+    try {
+      FirebaseFirestore.instance
+          .collection('products')
+          .snapshots()
+          .listen((snapshot) {
+        if (snapshot.docs.isNotEmpty || _cloudReady) {
+          final rawList = snapshot.docs
+              .map((doc) => ProductModel.fromMap(doc.data()))
+              .toList();
+          _products = _sortProducts(rawList.map(_hydrateProductSync).toList());
+          _saveToStorage();
+          notifyListeners();
+          if (_requestedCategoryHydration != null) {
+            ensureCategoryCoversHydrated(_requestedCategoryHydration!);
+          }
+          for (final pid in _requestedProductHydrations.toList()) {
+            ensureProductMediaHydrated(pid);
+          }
+        }
+      }, onError: (e) {
+        debugPrint('Firestore products stream error: $e');
+      });
+    } catch (e) {
+      debugPrint('Firestore products lazy init error: $e');
+    }
+  }
+
+  Future<void> ensureCategoryCoversHydrated(String categoryId) async {
+    _requestedCategoryHydration = categoryId;
     if (Firebase.apps.isEmpty) return;
+    await ensureProductsLoaded();
+    final matching = getProductsByCategory(categoryId);
+    if (matching.isEmpty) return;
+    await Future.wait(
+      matching
+          .where((p) => p.imageUrl.startsWith(_chunkPrefix))
+          .map((p) => ensureProductTokenHydrated(p.id, p.imageUrl)),
+    );
+  }
+
+  Future<void> ensureAllProductsHydrated() async {
+    if (Firebase.apps.isEmpty) return;
+    await ensureProductsLoaded();
+    await _hydrateProductsAsync(_products);
+  }
+
+  Future<void> ensureProductMediaHydrated(String productId) async {
+    _requestedProductHydrations.add(productId);
+    if (Firebase.apps.isEmpty) return;
+    await ensureProductsLoaded();
     final p = getProductById(productId);
     if (p == null) return;
     await _hydrateSingleProduct(p);
+  }
+
+  Future<void> ensureProductTokenHydrated(
+    String productId,
+    String rawToken,
+  ) {
+    if (Firebase.apps.isEmpty || !rawToken.startsWith(_chunkPrefix)) {
+      return Future.value();
+    }
+    final chunkId = rawToken.substring(_chunkPrefix.length);
+    if (_resolvedMediaCache.containsKey('$productId/$chunkId') ||
+        _globalChunkCache.containsKey(chunkId) ||
+        _missingGlobalChunks.contains(chunkId)) {
+      return Future.value();
+    }
+    final key = '$productId/$chunkId';
+    final existing = _inFlightTokenHydrations[key];
+    if (existing != null) return existing;
+
+    final future = _fetchSingleChunkToken(productId, chunkId).whenComplete(() {
+      _inFlightTokenHydrations.remove(key);
+    });
+    _inFlightTokenHydrations[key] = future;
+    return future;
+  }
+
+  Future<void> _fetchSingleChunkToken(String productId, String chunkId) async {
+    try {
+      final col = FirebaseFirestore.instance
+          .collection('products')
+          .doc(productId)
+          .collection('media_chunks');
+      final docSnap = await col.doc(chunkId).get();
+      final map = docSnap.data();
+      if (map == null) {
+        _missingGlobalChunks.add(chunkId);
+        notifyListeners();
+        return;
+      }
+
+      final directData = map['data'];
+      if (directData is String && directData.isNotEmpty) {
+        _resolvedMediaCache['$productId/$chunkId'] = directData;
+        _globalChunkCache.putIfAbsent(chunkId, () => directData);
+        _resolvedToToken[directData] = '$_chunkPrefix$chunkId';
+        _missingGlobalChunks.remove(chunkId);
+        _products = _sortProducts(_products.map(_hydrateProductSync).toList());
+        notifyListeners();
+        return;
+      }
+
+      final rawParts = map['parts'];
+      if (rawParts is List && rawParts.isNotEmpty) {
+        final partIds = rawParts.whereType<String>().toList();
+        final partSnaps = await Future.wait(partIds.map((id) => col.doc(id).get()));
+        final slices = <String>[];
+        bool complete = true;
+        for (final pSnap in partSnaps) {
+          final slice = pSnap.data()?['data'];
+          if (slice is! String || slice.isEmpty) {
+            complete = false;
+            break;
+          }
+          slices.add(slice);
+        }
+        if (complete) {
+          final expectedLen =
+              map['totalLength'] is int ? map['totalLength'] as int : null;
+          final reassembled = MediaChunkCodec.reassembleLossless(
+            slices,
+            expectedLength: expectedLen,
+          );
+          if (reassembled != null) {
+            _resolvedMediaCache['$productId/$chunkId'] = reassembled;
+            _globalChunkCache.putIfAbsent(chunkId, () => reassembled);
+            _resolvedToToken[reassembled] = '$_chunkPrefix$chunkId';
+            _missingGlobalChunks.remove(chunkId);
+            _products =
+                _sortProducts(_products.map(_hydrateProductSync).toList());
+            notifyListeners();
+            return;
+          }
+        }
+      }
+
+      _missingGlobalChunks.add(chunkId);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Firestore single chunk read notice for $productId/$chunkId: $e');
+    }
   }
 
   Future<void> _hydrateSingleProduct(ProductModel p) {
@@ -463,24 +621,6 @@ class CatalogService extends ChangeNotifier {
         notifyListeners();
       }, onError: (e) {
         debugPrint('Firestore subcategories stream error: $e');
-      });
-
-      // Realtime listener for Products (read-only for storefront visitors)
-      FirebaseFirestore.instance
-          .collection('products')
-          .snapshots()
-          .listen((snapshot) {
-        if (snapshot.docs.isNotEmpty || _cloudReady) {
-          final rawList = snapshot.docs
-              .map((doc) => ProductModel.fromMap(doc.data()))
-              .toList();
-          _products = _sortProducts(rawList.map(_hydrateProductSync).toList());
-          _saveToStorage();
-          notifyListeners();
-          _hydrateProductsAsync(rawList);
-        }
-      }, onError: (e) {
-        debugPrint('Firestore products stream error: $e');
       });
     } catch (e) {
       debugPrint('Firestore sync initialization error: $e');

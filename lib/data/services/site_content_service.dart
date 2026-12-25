@@ -731,6 +731,12 @@ class SiteContentService extends ChangeNotifier {
     _initFirestoreListeners();
   }
 
+  void seedDefaultsSync() {
+    if (_texts.isEmpty || _media.isEmpty) {
+      _seedDefaultsInMemory();
+    }
+  }
+
   void _seedDefaultsInMemory() {
     for (final def in textFields) {
       _texts.putIfAbsent(def.key, () => def.defaultValue);
