@@ -200,5 +200,12 @@ void main() {
     expect(File(fastDisplay).existsSync(), isTrue);
     expect(File(fastDisplay).lengthSync(), lessThan(200 * 1024));
     expect(File(fullProductImg).existsSync(), isTrue);
+
+    // Cloud 4.1MB chunk token also has a lightweight WebP preview
+    const fsChunkToken = 'fs_media://p_4a30400b_2bace600_4107026';
+    final fsFast = AppAssets.fastDisplayAssetFor(fsChunkToken);
+    expect(fsFast, 'assets/thumbs/p_4a30400b_2bace600_4107026.webp');
+    expect(File(fsFast).existsSync(), isTrue);
+    expect(File(fsFast).lengthSync(), lessThan(150 * 1024));
   });
 }

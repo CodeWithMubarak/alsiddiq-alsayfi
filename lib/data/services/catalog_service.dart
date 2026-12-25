@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/constants/app_assets.dart';
 import '../mock_data/factory_data.dart';
 import '../models/category_model.dart';
 import '../models/product_model.dart';
@@ -209,6 +210,14 @@ class CatalogService extends ChangeNotifier {
         '';
   }
 
+  /// Returns the cached resolved data URI for a `fs_media://` token if loaded.
+  String resolveTokenIfCached(String raw) {
+    final trimmed = raw.trim();
+    if (!trimmed.startsWith(_chunkPrefix)) return trimmed;
+    final chunkId = trimmed.substring(_chunkPrefix.length);
+    return _globalChunkCache[chunkId] ?? trimmed;
+  }
+
   /// Returns true when a `fs_media://` token has already been checked against
   /// Firestore `media_chunks` and is genuinely absent, avoiding infinite spinners.
   bool isMediaTokenMissing(String raw) {
@@ -370,7 +379,12 @@ class CatalogService extends ChangeNotifier {
     if (matching.isEmpty) return;
     await Future.wait(
       matching
-          .where((p) => p.imageUrl.startsWith(_chunkPrefix))
+          .where(
+            (p) =>
+                p.imageUrl.startsWith(_chunkPrefix) &&
+                !AppAssets.fastDisplayAssetFor(p.imageUrl)
+                    .startsWith('assets/'),
+          )
           .map((p) => ensureProductTokenHydrated(p.id, p.imageUrl)),
     );
   }

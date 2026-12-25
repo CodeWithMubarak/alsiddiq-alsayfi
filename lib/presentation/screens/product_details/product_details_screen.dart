@@ -74,17 +74,49 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     final images = product.galleryImages.isNotEmpty
         ? product.galleryImages
         : [product.imageUrl];
-    for (final idx in _activatedPhotoIndices) {
-      if (idx >= 0 && idx < images.length) {
-        _prewarmFastAsset(images[idx]);
-      }
+    // Pre-warm currently visible photos first so above-the-fold paints cleanly
+    final initialIndices = _activatedPhotoIndices
+        .where((idx) => idx >= 0 && idx < images.length)
+        .toList();
+    for (final idx in initialIndices) {
+      _prewarmFastAsset(images[idx]);
     }
     await Future.wait(
-      _activatedPhotoIndices
-          .where((idx) => idx >= 0 && idx < images.length)
+      initialIndices
+          .where(
+            (idx) =>
+                !AppAssets.fastDisplayAssetFor(images[idx])
+                    .startsWith('assets/'),
+          )
           .map(
             (idx) => CatalogService.instance
                 .ensureProductTokenHydrated(product.id, images[idx]),
+          ),
+    );
+    if (!mounted) return;
+    // Immediately activate and pre-warm remaining gallery photos so scrolling
+    // displays every photo smoothly without waiting for scroll thresholds.
+    bool added = false;
+    for (int i = 0; i < images.length; i++) {
+      if (_activatedPhotoIndices.add(i)) {
+        added = true;
+      }
+      _prewarmFastAsset(images[i]);
+    }
+    if (added && mounted) {
+      setState(() {});
+    }
+    await Future.wait(
+      [for (int i = 0; i < images.length; i++) i]
+          .where(
+            (i) =>
+                !initialIndices.contains(i) &&
+                !AppAssets.fastDisplayAssetFor(images[i])
+                    .startsWith('assets/'),
+          )
+          .map(
+            (i) => CatalogService.instance
+                .ensureProductTokenHydrated(product.id, images[i]),
           ),
     );
   }
@@ -345,6 +377,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                             AppAssets.fastDisplayAssetFor(
                                           images[i],
                                         ),
+                                        upgradeToOriginal: false,
                                         width: double.infinity,
                                         fit: BoxFit.fitWidth,
                                       )

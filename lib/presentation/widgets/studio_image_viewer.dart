@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/constants/app_assets.dart';
+import '../../data/services/catalog_service.dart';
 import 'product_image_view.dart';
 
 /// Opens a frameless full-screen mobile-studio photo viewer with ultra-crisp
@@ -446,12 +447,52 @@ class _StudioZoomPageState extends State<_StudioZoomPage>
     required double height,
   }) {
     final fastUrl = AppAssets.fastDisplayAssetFor(trimmedUrl);
-    return ProductImageView(
-      imageUrl: trimmedUrl,
-      fastPlaceholderUrl: (fastUrl != trimmedUrl) ? fastUrl : null,
-      width: width,
-      height: height,
-      fit: BoxFit.contain,
+    return ListenableBuilder(
+      listenable: CatalogService.instance,
+      builder: (context, _) {
+        final effectiveUrl = CatalogService.instance.resolveTokenIfCached(
+          trimmedUrl,
+        );
+        final resolvedFast = AppAssets.fastDisplayAssetFor(effectiveUrl);
+        final placeholder = (resolvedFast != effectiveUrl &&
+                resolvedFast.startsWith('assets/'))
+            ? resolvedFast
+            : (fastUrl != effectiveUrl && fastUrl.startsWith('assets/')
+                ? fastUrl
+                : null);
+
+        if (effectiveUrl.startsWith('data:image') && placeholder != null) {
+          return Stack(
+            fit: StackFit.expand,
+            alignment: Alignment.center,
+            children: [
+              Image.asset(
+                placeholder,
+                width: width,
+                height: height,
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                isAntiAlias: true,
+                filterQuality: FilterQuality.high,
+              ),
+              ProductImageView(
+                imageUrl: effectiveUrl,
+                width: width,
+                height: height,
+                fit: BoxFit.contain,
+              ),
+            ],
+          );
+        }
+
+        return ProductImageView(
+          imageUrl: effectiveUrl,
+          fastPlaceholderUrl: placeholder,
+          width: width,
+          height: height,
+          fit: BoxFit.contain,
+        );
+      },
     );
   }
 }

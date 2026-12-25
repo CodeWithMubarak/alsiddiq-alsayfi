@@ -14,6 +14,7 @@ class ProductImageView extends StatelessWidget {
   final int? cacheWidth;
   final int? cacheHeight;
   final String? fastPlaceholderUrl;
+  final bool upgradeToOriginal;
 
   const ProductImageView({
     super.key,
@@ -25,6 +26,7 @@ class ProductImageView extends StatelessWidget {
     this.cacheWidth,
     this.cacheHeight,
     this.fastPlaceholderUrl,
+    this.upgradeToOriginal = true,
   });
 
   static final Map<String, Uint8List> _decodedCache = <String, Uint8List>{};
@@ -121,6 +123,22 @@ class ProductImageView extends StatelessWidget {
     }
 
     if (trimmed.startsWith('fs_media://') || trimmed.startsWith('sc_media://')) {
+      final fast = fastPlaceholderUrl?.trim();
+      if (fast != null && fast.startsWith('assets/')) {
+        return Image.asset(
+          fast,
+          width: width,
+          height: height,
+          fit: fit,
+          cacheWidth: cacheWidth,
+          cacheHeight: cacheHeight,
+          gaplessPlayback: true,
+          isAntiAlias: true,
+          filterQuality: FilterQuality.high,
+          frameBuilder: _localFrameBuilder,
+          errorBuilder: (context, error, stackTrace) => _fallback(),
+        );
+      }
       if (CatalogService.instance.isMediaTokenMissing(trimmed)) {
         return _fallback();
       }
@@ -159,6 +177,31 @@ class ProductImageView extends StatelessWidget {
     if (trimmed.startsWith('assets/')) {
       final fast = fastPlaceholderUrl?.trim();
       if (fast != null && fast.startsWith('assets/') && fast != trimmed) {
+        if (!upgradeToOriginal) {
+          return Image.asset(
+            fast,
+            width: width,
+            height: height,
+            fit: fit,
+            gaplessPlayback: true,
+            isAntiAlias: true,
+            filterQuality: FilterQuality.high,
+            frameBuilder: _localFrameBuilder,
+            errorBuilder: (context, error, stackTrace) => Image.asset(
+              trimmed,
+              width: width,
+              height: height,
+              fit: fit,
+              cacheWidth: cacheWidth,
+              cacheHeight: cacheHeight,
+              gaplessPlayback: true,
+              isAntiAlias: true,
+              filterQuality: FilterQuality.high,
+              frameBuilder: _localFrameBuilder,
+              errorBuilder: (context, error, stackTrace) => _fallback(),
+            ),
+          );
+        }
         return _ProgressiveLocalAsset(
           fastUrl: fast,
           fullUrl: trimmed,

@@ -47,6 +47,14 @@ class AppAssets {
     'assets/images/ac_thulth_musallah_09.jpg': 'assets/thumbs/ac_thulth_musallah_09.webp',
     'assets/images/ac_thulth_musallah_10.jpg': 'assets/thumbs/ac_thulth_musallah_10.webp',
     'assets/images/ac_thulth_musallah_11.jpg': 'assets/thumbs/ac_thulth_musallah_11.webp',
+    // Fast WebP previews for content-addressed Firestore media chunks (including 4.1MB cover)
+    'fs_media://p_4a30400b_2bace600_4107026': 'assets/thumbs/p_4a30400b_2bace600_4107026.webp',
+    'fs_media://p_53b2d398_66ef1900_95667': 'assets/thumbs/p_53b2d398_66ef1900_95667.webp',
+    'fs_media://p_3ecf7e68_67118700_106371': 'assets/thumbs/p_3ecf7e68_67118700_106371.webp',
+    'fs_media://p_5c9cdece_1943b800_125319': 'assets/thumbs/p_5c9cdece_1943b800_125319.webp',
+    'fs_media://p_1b8f9660_6a839a00_129527': 'assets/thumbs/p_1b8f9660_6a839a00_129527.webp',
+    'fs_media://p_19d46467_441ee000_134931': 'assets/thumbs/p_19d46467_441ee000_134931.webp',
+    'fs_media://p_78da090a_58622800_131935': 'assets/thumbs/p_78da090a_58622800_131935.webp',
   };
 
   /// Returns a lightweight WebP preview asset for Home/card thumbnails while
